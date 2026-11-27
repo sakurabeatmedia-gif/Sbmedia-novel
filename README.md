@@ -9,6 +9,13 @@ sekali, dengan total hadiah jutaan rupiah.
 **Situs ini tidak memakai sistem koin atau royalti.** Membaca dan
 mengirim naskah gratis.
 
+## Aturan rilis (penting)
+Setiap kali app.js atau styles.css diubah dan di-push, naikkan
+angka `?v=` di index.html (mis. `app.js?v=20261128-08`). Tanpa
+ini, ponsel pengunjung tetap memakai app.js lama dari cache
+dan halaman baru (mis. #/akun) menampilkan "Halaman tidak
+ditemukan".
+
 ## Isi folder
 
 | File | Fungsi |
