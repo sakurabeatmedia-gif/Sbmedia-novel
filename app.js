@@ -926,7 +926,7 @@ function renderAbout() {
     '<div class="page-head"><h1>Tentang SB_Media Novel</h1><p>Tempat membaca novel pilihan dan mengirim naskah untuk penulis baru.</p></div>' +
     lotterySectionHtml() +
     '<div class="about-grid" style="margin-top:20px">' +
-    '<div class="about-card"><h2>Apa itu SB_Media Novel?</h2><p>SB_Media adalah penerbit dan rumah kreatif dari Batam. Selain menerbitkan buku belajar dan buku akademik di Google Play Books, SB_Media membuka pintu bagi penulis novel baru melalui website ini.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
+    '<div class="about-card"><h2>Apa itu SB_Media Novel?</h2><p>SB_Media adalah penerbit dan rumah kreatif dari Batam yang membuka pintu bagi penulis novel baru melalui website ini.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
     '<div class="about-card"><h2>Cara Kerja</h2><ol class="steps">' +
     '<li><strong>Daftar.</strong> Buat akun penulis: username, nama tampilan, dan kata sandi.</li>' +
     '<li><strong>Tulis.</strong> Isi formulir Tulis Novel: judul, genre, sinopsis, dan bab pertama. Nama penulis terisi otomatis dari akunmu.</li>' +

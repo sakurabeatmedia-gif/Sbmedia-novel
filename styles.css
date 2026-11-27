@@ -247,7 +247,11 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .lottery-side .count-box { background: rgba(0,0,0,.3); }
 .lottery-side .btn { margin-top: 2px; }
 
-/* ---------- Kartu novel (desktop: grid 4 kolom) ---------- */
+/* ---------- Kartu novel (desktop: grid 4 kolom, tablet: 3 kolom, ponsel: 2 kolom) ---------- */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .novel-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
 .novel-grid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
 }
@@ -477,13 +481,18 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
   .why-grid { grid-template-columns: 1fr; }
 
 
-  /* Grid ponsel: satu kolom, kartu horizontal */
-  .novel-grid { grid-template-columns: 1fr; gap: 16px; }
-  .novel-card { flex-direction: row; }
-  .cover { width: 118px; min-width: 118px; height: auto; min-height: 172px; padding: 12px; }
-  .cover-title { font-size: .98rem; }
-  .card-body { padding: 14px; }
-  .card-synopsis { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  /* Grid ponsel: 2 kolom, kartu vertikal seperti web novel —
+     BUKAN satu baris horizontal seperti aplikasi baca novel */
+  .novel-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .novel-card { flex-direction: column; }
+  .cover { width: auto; min-width: 0; height: 148px; padding: 10px; }
+  .cover-genre { font-size: .62rem; letter-spacing: 1.5px; }
+  .cover-title { font-size: .92rem; }
+  .card-body { padding: 10px 12px; gap: 5px; }
+  .card-body h3 { font-size: .92rem; }
+  .card-author { font-size: .8rem; }
+  .card-synopsis { display: none; }
+  .card-meta { font-size: .75rem; }
 
   /* Jelajahi ponsel: filter jadi baris atas, bukan sidebar */
   .browse-layout { grid-template-columns: 1fr; gap: 16px; }
