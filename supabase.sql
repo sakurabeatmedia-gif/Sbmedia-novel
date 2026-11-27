@@ -134,9 +134,10 @@ create policy "authors_insert" on public.authors
 -- Siapa pun boleh membaca novel yang sudah disetujui.
 create policy "novels_read_approved" on public.novels
   for select using (status = 'approved');
--- Siapa pun boleh mengirim novel baru; status dipaksa 'pending'.
+-- Siapa pun boleh mengirim novel baru; novel langsung tayang,
+-- status dipaksa 'approved' (tidak ada antrean kurasi).
 create policy "novels_insert" on public.novels
-  for insert with check (status = 'pending');
+  for insert with check (status = 'approved');
 -- Update / hapus hanya manual dari Dashboard pemilik (tidak ada
 -- policy untuk anon, jadi hanya pemilik yang bisa).
 
@@ -150,9 +151,10 @@ create policy "chapters_read_approved" on public.chapters
       where n.id = chapters.novel_id and n.status = 'approved'
     )
   );
--- Siapa pun boleh mengirim bab baru; status dipaksa 'pending'.
+-- Siapa pun boleh mengirim bab baru; bab langsung tayang,
+-- status dipaksa 'approved' (tidak ada antrean kurasi).
 create policy "chapters_insert" on public.chapters
-  for insert with check (status = 'pending');
+  for insert with check (status = 'approved');
 
 -- ---------- Kebijakan: reviews ----------
 -- Siapa pun boleh membaca ulasan yang sudah disetujui.

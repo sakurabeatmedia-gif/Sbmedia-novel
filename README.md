@@ -50,7 +50,8 @@ Browser (app.js)  --->  Supabase Edge Function "api"  --->  Supabase
 - **JANGAN PERNAH memasukkan service role key ke secrets Edge
   Function sekalipun.** Function sengaja memakai anon key + Row
   Level Security (RLS): anon hanya boleh membaca data berstatus
-  `approved` dan mengirim data baru berstatus `pending`.
+  `approved` dan mengirim data baru yang langsung tayang
+  berstatus `approved` (tidak ada antrean kurasi).
   service role melewati semua RLS dan setara dengan akses penuh
   ke database.
 
@@ -192,11 +193,12 @@ Penulis bisa mengunggah sampulnya sendiri di formulir Tulis Novel:
 2. Penulis mengisi formulir **Tulis Novel** (judul, genre, sinopsis,
    bab pertama). Nama penulis terisi otomatis dari akun dan tidak
    bisa diubah. Formulir **tidak meminta alamat email**.
-3. Naskah masuk dengan status **pending** (menunggu kurasi) — tidak
-   langsung tampil ke publik.
-4. SB_Media memeriksa naskah. Yang lolos diubah statusnya menjadi
-   **approved** secara manual di Supabase Dashboard, dan baru tampil
-   di Beranda / Jelajahi.
+3. Naskah **langsung tayang** (status **approved**) dan langsung
+   tampil ke publik di Beranda / Jelajahi. Bab minimal 1500 kata
+   (divalidasi Edge Function dan formulir). Bab berikutnya bisa
+   ditambahkan penulis dari halaman detail novelnya sendiri.
+4. Novel yang sudah tayang otomatis ikut Undian Penulis setiap
+   3 bulan; yang terpilih bisa diadaptasi SB_Media.
 5. Pengunjung bisa membaca, memberi rating bintang 1–5 dan ulasan.
    Jumlah pembaca dan ulasan menjadi sinyal naskah mana yang bagus.
 6. Jika beruntung, novel terpilih akan diadaptasi oleh SB_Media.

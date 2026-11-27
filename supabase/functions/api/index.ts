@@ -17,8 +17,9 @@
    secrets Edge Function sekalipun. Function ini sengaja memakai
    anon key + Row Level Security (RLS) di Supabase: anon hanya
    boleh membaca data berstatus 'approved' dan mengirim data
-   baru dengan status 'pending'. Mengganti ke service role akan
-   menonaktifkan semua perlindungan itu.
+   baru yang langsung tayang dengan status 'approved'.
+   Mengganti ke service role akan menonaktifkan semua
+   perlindungan itu.
 
    SQL (supabase.sql) HANYA berisi struktur data + aturan akses
    (tabel, indeks, RLS, fungsi increment_novel_reads, bucket
@@ -35,8 +36,8 @@
      GET  /api/novels                 daftar novel (approved)
      GET  /api/novels/:id             detail novel + bab + ulasan
      GET  /api/chapters?novel_id=...  isi bab sebuah novel
-     POST /api/novels                 kirim novel baru (pending)
-     POST /api/chapters               kirim bab baru (pending)
+     POST /api/novels                 kirim novel baru (langsung tayang)
+     POST /api/chapters               kirim bab baru (langsung tayang, min. 1500 kata)
      POST /api/reviews                kirim ulasan baru
      POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
@@ -125,6 +126,10 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
 }
 
 /* ---------- Validasi ---------- */
+const MIN_CHAPTER_WORDS = 1500;
+function countWords(s: unknown): number {
+  return String(s || '').trim().split(/\s+/).filter(Boolean).length;
+}
 function isValidUsername(u: unknown): boolean {
   return typeof u === "string" && /^[a-zA-Z0-9_]{3,}$/.test(u);
 }
@@ -195,6 +200,7 @@ function mapNovelList(n: NovelRow): Record<string, unknown> {
     id: n.id,
     title: n.title,
     author: n.author_name,
+    author_id: n.author_id || null,
     genre: n.genre,
     synopsis: n.synopsis,
     status: (n.novel_status as string) || "Berlanjut",
@@ -218,6 +224,7 @@ function mapNovelDetail(n: NovelRow): Record<string, unknown> {
     id: n.id,
     title: n.title,
     author: n.author_name,
+    author_id: n.author_id || null,
     genre: n.genre,
     synopsis: n.synopsis,
     status: (n.novel_status as string) || "Berlanjut",
@@ -341,7 +348,7 @@ async function handler(request: Request): Promise<Response> {
           cover_url: body.cover_url
             ? String(body.cover_url).slice(0, 500)
             : null,
-          status: "pending",
+          status: "approved",
           novel_status: "Berlanjut",
           cover_hue: Math.floor(Math.random() * 360),
         }),
@@ -361,6 +368,13 @@ async function handler(request: Request): Promise<Response> {
           "novel_id, judul bab, dan isi bab wajib diisi.",
         );
       }
+      if (countWords(body.content) < MIN_CHAPTER_WORDS) {
+        return badRequest(
+          origin,
+          "Isi bab minimal 1500 kata (saat ini baru " +
+            countWords(body.content) + " kata).",
+        );
+      }
       const rows = await sbJson("chapters", {
         method: "POST",
         body: JSON.stringify({
@@ -368,7 +382,7 @@ async function handler(request: Request): Promise<Response> {
           chapter_number: body.chapter_number || 1,
           title: String(body.title).slice(0, 120),
           content: String(body.content),
-          status: "pending",
+          status: "approved",
         }),
       }) as NovelRow[];
       return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
@@ -576,11 +590,9 @@ async function handler(request: Request): Promise<Response> {
 
     return json({ error: "Endpoint tidak ditemukan." }, 404, origin);
   } catch (e) {
+    console.error("api error:", e);
     return json(
-      {
-        error: "Gagal memproses permintaan: " +
-          (e && (e as Error).message ? (e as Error).message : "kesalahan server"),
-      },
+      { error: "Gagal memproses permintaan. Coba lagi sebentar lagi." },
       500,
       origin,
     );

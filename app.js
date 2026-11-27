@@ -606,6 +606,9 @@ async function renderDetail(id) {
     appEl.innerHTML = apiErrorBox() + '<p class="empty">Novel tidak ditemukan. <a href="#/jelajahi">Kembali ke Jelajahi</a></p>';
     return;
   }
+  const session = getSession();
+  const isOwner = !!(session && novel.author_id && String(session.author_id) === String(novel.author_id));
+  const nextNum = (novel.chapters || []).reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
   const rating = avgRating(novel);
   const first = novel.chapters && novel.chapters[0];
   const inLib = isInLibrary(novel.id);
@@ -638,7 +641,14 @@ async function renderDetail(id) {
     '<div class="detail-panel" id="panelChapters">' +
     '<ul class="chapter-list">' + (novel.chapters || []).map(c =>
       '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a></li>'
-    ).join('') + '</ul></div>' +
+    ).join('') + '</ul>' +
+    (isOwner ?
+      '<form class="form-card" id="addChapterForm" novalidate style="margin-top:20px"><h3>Tambah Bab ' + nextNum + '</h3>' +
+      '<div id="addChapterMsg"></div>' +
+      '<div class="form-row"><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab ' + nextNum + '"></div>' +
+      '<div class="form-row"><label for="acContent">Isi Bab <span class="req">*</span></label><textarea id="acContent" required style="min-height:220px" placeholder="Tulis isi bab di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="acCount">0 kata</span> — minimal 1500 kata per bab.</p></div>' +
+      '<button class="btn btn-primary" type="submit">Terbitkan Bab ' + nextNum + '</button></form>'
+      : '') + '</div>' +
     (recs.length ? '<h2 class="section-title">Anda Mungkin Juga Menyukai</h2><div class="novel-grid">' + recs.map(recCard).join('') + '</div>' : '') +
     '<h2 class="section-title">Ulasan Pembaca</h2>' +
     '<div id="reviewList">' + ((novel.reviews || []).length ? (novel.reviews || []).map(r =>
@@ -695,6 +705,35 @@ async function renderDetail(id) {
       msg.style.color = '#8c1d1d';
     }
   });
+
+  /* --- Tambah Bab (hanya pemilik novel) --- */
+  const addChapterForm = document.getElementById('addChapterForm');
+  if (addChapterForm) {
+    const acContent = document.getElementById('acContent');
+    const acCount = document.getElementById('acCount');
+    if (acContent && acCount) {
+      acContent.addEventListener('input', () => {
+        acCount.textContent = acContent.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
+      });
+    }
+    addChapterForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('addChapterMsg');
+      const title = document.getElementById('acTitle').value.trim();
+      const content = acContent.value.trim();
+      const words = content.split(/\s+/).filter(Boolean).length;
+      if (!title || !content) { msg.innerHTML = '<div class="form-error">Judul dan isi bab wajib diisi.</div>'; return; }
+      if (words < 1500) { msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + words + ' kata.</div>'; return; }
+      try {
+        await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: nextNum, title: title, content: content }) });
+        NOVELS_CACHE = [];
+        msg.innerHTML = '<div class="form-ok">Bab ' + nextNum + ' sudah tayang!</div>';
+        setTimeout(() => renderDetail(id), 800);
+      } catch (err) {
+        msg.innerHTML = '<div class="form-error">Gagal mengirim bab: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
+      }
+    });
+  }
 }
 
 /* ---------- Halaman: Baca Bab (pola Wattpad/WebNovel) ----------
@@ -743,16 +782,16 @@ function renderWrite() {
   if (!session) {
     try { sessionStorage.setItem('sbmedia_after_login', '#/tulis'); } catch (e) { /* abaikan */ }
     appEl.innerHTML =
-      '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
+      '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
       '<div class="login-required"><h2>Masuk dulu untuk menulis</h2>' +
       '<p>Untuk mengirim naskah, kamu perlu punya akun penulis. Daftar gratis — cukup username, nama tampilan, dan kata sandi. Nama penulis di naskahmu akan mengikuti nama akunmu.</p>' +
       '<p><a class="btn btn-primary" href="#/masuk">Masuk</a> &nbsp; <a class="btn btn-outline" href="#/daftar">Daftar Akun Penulis</a></p></div>';
     return;
   }
   appEl.innerHTML =
-    '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
+    '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
     '<div class="lucky-box"><b>Jika beruntung, novel Anda akan diadaptasi.</b>' +
-    '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis terpilih dihubungi lewat pengumuman resmi SB_Media.</p></div>' +
+    '<p>Novel yang sudah tayang otomatis ikut Undian Penulis setiap 3 bulan. Jika novelmu terpilih, SB_Media akan mengadaptasinya dan menghubungimu lewat pengumuman resmi.</p></div>' +
     '<form class="form-card" id="writeForm" novalidate>' +
     '<div id="writeMsg"></div>' +
     (!isApiMode() ? '<div class="form-error">Pengiriman naskah membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README) — naskah tidak disimpan di perangkat ini.</div>' : '') +
@@ -762,7 +801,7 @@ function renderWrite() {
     '<div class="form-row"><label for="wCover">Sampul Novel (opsional)</label><input id="wCover" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">JPG, PNG, atau WebP, maksimal 2 MB. Bila tidak diunggah, sampul memakai placeholder warna.</p><div class="cover-preview" id="coverPreview" hidden><img id="coverPreviewImg" alt="Pratinjau sampul novel"><button class="btn btn-outline btn-small" type="button" id="coverRemoveBtn">Hapus sampul</button></div><p class="cover-error" id="coverError" hidden></p></div>' +
     '<div class="form-row"><label for="wSynopsis">Sinopsis <span class="req">*</span></label><textarea id="wSynopsis" required maxlength="1000" placeholder="Ceritakan novelmu dalam beberapa kalimat: tokohnya siapa, konfliknya apa, dan kenapa pembaca harus membacanya."></textarea></div>' +
     '<div class="form-row"><label for="wChapterTitle">Judul Bab Pertama <span class="req">*</span></label><input id="wChapterTitle" required maxlength="120" placeholder="Contoh: Pedang di Reruntuhan"></div>' +
-    '<div class="form-row"><label for="wChapter">Isi Bab Pertama <span class="req">*</span></label><textarea id="wChapter" required style="min-height:220px" placeholder="Tulis isi bab pertamamu di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint">Kirim bab pertama dulu — cukup untuk penilaian awal. Bab berikutnya bisa dikirim setelah naskahmu terpilih.</p></div>' +
+    '<div class="form-row"><label for="wChapter">Isi Bab Pertama <span class="req">*</span></label><textarea id="wChapter" required style="min-height:220px" placeholder="Tulis isi bab pertamamu di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="wChapterCount">0 kata</span> — minimal 1500 kata per bab. Bab berikutnya bisa langsung ditambahkan dari halaman novelmu.</p></div>' +
     '<button class="btn btn-primary" type="submit">Kirim Naskah</button>' +
     '<div class="anti-fraud"><b>' + icon('alert', 16) + ' Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui <strong>sakurabeatmedia@gmail.com</strong>. SB_Media tidak pernah meminta biaya apa pun dan tidak pernah menghubungi penulis dari alamat lain.</div>' +
     '</form>';
@@ -798,6 +837,15 @@ function renderWrite() {
     coverPreview.hidden = true; coverError.hidden = true;
   });
 
+  /* --- Penghitung kata bab (minimal 1500 kata) --- */
+  const chapterInput = document.getElementById('wChapter');
+  const chapterCount = document.getElementById('wChapterCount');
+  if (chapterInput && chapterCount) {
+    chapterInput.addEventListener('input', () => {
+      chapterCount.textContent = chapterInput.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
+    });
+  }
+
   $('#writeForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('#writeMsg');
@@ -813,6 +861,10 @@ function renderWrite() {
     if (!form.title || !form.synopsis || !form.chapterTitle || !form.chapterContent) {
       msg.innerHTML = '<div class="form-error">Semua kolom bertanda * wajib diisi.</div>'; return;
     }
+    const chapterWords = form.chapterContent.split(/\s+/).filter(Boolean).length;
+    if (chapterWords < 1500) {
+      msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + chapterWords + ' kata.</div>'; return;
+    }
     try {
       if (coverFile) {
         msg.innerHTML = '<div class="form-ok">Mengunggah sampul…</div>';
@@ -820,7 +872,7 @@ function renderWrite() {
       }
       await submitNovel(form);
       NOVELS_CACHE = [];
-      msg.innerHTML = '<div class="form-ok"><strong>Naskahmu sudah terkirim.</strong> Tim SB_Media akan memeriksanya. Jika beruntung, novelmu akan diadaptasi dan namamu diumumkan lewat pengumuman resmi SB_Media.</div>';
+      msg.innerHTML = '<div class="form-ok"><strong>Novelmu sudah tayang!</strong> Novelmu bisa langsung dibaca di Beranda dan Jelajahi. Bab berikutnya bisa ditambahkan dari halaman novelmu.</div>';
       e.target.reset();
       window.scrollTo(0, 0);
     } catch (err) {
