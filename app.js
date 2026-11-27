@@ -1103,8 +1103,9 @@ async function renderAddChapter(novelId) {
 }
 
 /* ---------- Halaman: Edit Novel (naskah yang sudah terbit) ----------
-   Hanya pemilik novel. Judul, genre, sinopsis, dan sampul bisa
-   diubah; nomor bab dan isi bab diedit lewat Edit Bab. ---------- */
+   Pusat edit lengkap untuk pemilik novel: judul, genre, status,
+   sinopsis, sampul, DAN isi tiap bab (lewat daftar Bab-bab Novel
+   di bawah formulir). ---------- */
 async function renderEditNovel(novelId) {
   setActiveNav('write');
   const session = getSession();
@@ -1126,17 +1127,29 @@ async function renderEditNovel(novelId) {
   let coverFile = null;
   appEl.innerHTML =
     '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Edit Novel</b></nav>' +
-    '<div class="page-head"><h1>Edit Novel — ' + esc(novel.title) + '</h1><p>Perubahan langsung tayang setelah disimpan.</p></div>' +
+    '<div class="page-head"><h1>Edit Novel — ' + esc(novel.title) + '</h1><p>Ubah detail novel dan isi babnya — semua perubahan langsung tayang setelah disimpan.</p></div>' +
     '<form class="form-card" id="editNovelForm" novalidate>' +
     '<div id="editNovelMsg"></div>' +
+    '<h3>Detail Novel</h3>' +
     '<div class="form-row"><label for="enTitle">Judul Novel <span class="req">*</span></label><input id="enTitle" required maxlength="120" value="' + esc(novel.title) + '"></div>' +
     '<div class="form-row"><label for="enGenre">Genre <span class="req">*</span></label><select id="enGenre">' +
       genreOpts.map(g => '<option' + (g === novel.genre ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div>' +
+    '<div class="form-row two"><div><label for="enGenre">Genre <span class="req">*</span></label><select id="enGenre">' +
+      genreOpts.map(g => '<option' + (g === novel.genre ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div>' +
+    '<div><label for="enStatus">Status <span class="req">*</span></label><select id="enStatus">' +
+      ['Berlanjut', 'Selesai'].map(s => '<option' + (s === novel.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div>' +
     '<div class="form-row"><label for="enSynopsis">Sinopsis <span class="req">*</span></label><textarea id="enSynopsis" required maxlength="1000" style="min-height:140px">' + esc(novel.synopsis) + '</textarea></div>' +
     '<div class="form-row"><label for="enCover">Sampul Novel</label>' +
     (novel.cover_url ? '<div class="cover-preview" id="coverCurrent"><img src="' + esc(novel.cover_url) + '" alt="Sampul saat ini" style="max-width:160px;border-radius:10px"><p class="hint">Sampul saat ini. Unggah sampul baru untuk menggantinya, atau tekan Hapus sampul.</p><button class="btn btn-outline btn-small" type="button" id="coverRemoveBtn">Hapus sampul</button></div>' : '<p class="hint">Belum ada sampul. Unggah sampul baru di bawah ini.</p>') +
     '<input id="enCover" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:10px"><p class="hint">JPG, PNG, atau WebP, maksimal 2 MB. Kosongkan bila tidak ingin mengubah sampul.</p><div class="cover-preview" id="coverPreview" hidden><img id="coverPreviewImg" alt="Pratinjau sampul baru"><p class="hint">Pratinjau sampul baru.</p></div><p class="cover-error" id="coverError" hidden></p></div>' +
-    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>';
+    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>' +
+    '<section class="account-section" style="margin-top:20px"><h2 class="section-title">Bab-bab Novel</h2>' +
+    '<p class="hint">Edit isi tiap bab di sini — judul dan isi bab, bukan hanya judul novelnya.</p>' +
+    ((novel.chapters && novel.chapters.length) ? '<ul class="chapter-list">' + novel.chapters.map(c =>
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit Bab</a></li>'
+    ).join('') + '</ul>' : '<p class="empty">Belum ada bab.</p>') +
+    '<p style="margin-top:14px"><a class="btn btn-primary" href="#/tambah-bab/' + esc(novel.id) + '">' + icon('pen', 16) + ' Tambah Bab</a></p></section>';
   const coverInput = document.getElementById('enCover');
   const coverPreview = document.getElementById('coverPreview');
   const coverPreviewImg = document.getElementById('coverPreviewImg');
@@ -1166,6 +1179,7 @@ async function renderEditNovel(novelId) {
     const msg = document.getElementById('editNovelMsg');
     const title = document.getElementById('enTitle').value.trim();
     const genre = document.getElementById('enGenre').value;
+    const novelStatus = document.getElementById('enStatus').value;
     const synopsis = document.getElementById('enSynopsis').value.trim();
     if (!title || !synopsis) { msg.innerHTML = '<div class="form-error">Judul dan sinopsis wajib diisi.</div>'; return; }
     try {
@@ -1173,7 +1187,7 @@ async function renderEditNovel(novelId) {
       if (coverFile) finalCover = await uploadCover(coverFile);
       await apiRequest('/api/novels/' + encodeURIComponent(novel.id), {
         method: 'PATCH',
-        body: JSON.stringify({ author_id: session.author_id, title: title, genre: genre, synopsis: synopsis, cover_url: finalCover }),
+        body: JSON.stringify({ author_id: session.author_id, title: title, genre: genre, novel_status: novelStatus, synopsis: synopsis, cover_url: finalCover }),
       });
       NOVELS_CACHE = [];
       msg.innerHTML = '<div class="form-ok">Perubahan sudah disimpan dan langsung tayang!</div>';
@@ -1214,7 +1228,14 @@ async function renderEditChapter(novelId, chapterId) {
     '<div id="editChapterMsg"></div>' +
     '<div class="form-row"><label for="ecTitle">Judul Bab <span class="req">*</span></label><input id="ecTitle" required maxlength="120" value="' + esc(ch.title) + '"></div>' +
     '<div class="form-row"><label for="ecContent">Isi Bab <span class="req">*</span></label><textarea id="ecContent" required style="min-height:260px">' + esc(content || '') + '</textarea><p class="hint"><span id="ecCount">' + words + ' kata</span> — minimal 1500 kata per bab.</p></div>' +
-    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>';
+    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>' +
+    '<section class="account-section" style="margin-top:20px"><h2 class="section-title">Bab-bab Novel</h2>' +
+    '<p class="hint">Edit isi tiap bab di sini — judul dan isi bab, bukan hanya judul novelnya.</p>' +
+    ((novel.chapters && novel.chapters.length) ? '<ul class="chapter-list">' + novel.chapters.map(c =>
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit Bab</a></li>'
+    ).join('') + '</ul>' : '<p class="empty">Belum ada bab.</p>') +
+    '<p style="margin-top:14px"><a class="btn btn-primary" href="#/tambah-bab/' + esc(novel.id) + '">' + icon('pen', 16) + ' Tambah Bab</a></p></section>';
   const ecContent = document.getElementById('ecContent');
   const ecCount = document.getElementById('ecCount');
   if (ecContent && ecCount) {

@@ -406,6 +406,16 @@ async function handler(request: Request): Promise<Response> {
       if (body.genre !== undefined) {
         patch.genre = String(body.genre).slice(0, 40);
       }
+      if (body.novel_status !== undefined) {
+        const st = String(body.novel_status);
+        if (st !== "Berlanjut" && st !== "Selesai") {
+          return badRequest(
+            origin,
+            "Status novel harus Berlanjut atau Selesai.",
+          );
+        }
+        patch.novel_status = st;
+      }
       if (body.synopsis !== undefined) {
         if (!String(body.synopsis).trim()) {
           return badRequest(origin, "Sinopsis wajib diisi.");
