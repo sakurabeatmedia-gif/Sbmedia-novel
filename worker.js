@@ -24,6 +24,7 @@
      POST /api/novels                 kirim novel baru (pending)
      POST /api/chapters               kirim bab baru (pending)
      POST /api/reviews                kirim ulasan baru
+     POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
      POST /api/auth/login             masuk akun penulis
      POST /api/reads/:id              tambah hitungan baca
@@ -47,7 +48,7 @@
    ============================================================ */
 
 const ALLOWED_ORIGINS = [
-  'https://novel-sbmedia.my.id',
+  'https://novel.sbmedia.my.id',
   'https://sakurabeatmedia-gif.github.io',
 ];
 
@@ -157,6 +158,7 @@ export default {
           id: n.id, title: n.title, author: n.author_name, genre: n.genre,
           synopsis: n.synopsis, status: n.novel_status || 'Berlanjut',
           hue: n.cover_hue || 210, reads: n.read_count || 0,
+          cover_url: n.cover_url || null,
           chapters: (n.chapters || []).sort((a, b) => a.chapter_number - b.chapter_number)
             .map((c) => ({ id: c.id, n: c.chapter_number, title: c.title, content: '' })),
           reviews: (n.reviews || []).map((r) => ({ name: r.reviewer_name, rating: r.rating, comment: r.comment, date: (r.created_at || '').slice(0, 10) })),
@@ -173,6 +175,7 @@ export default {
           id: n.id, title: n.title, author: n.author_name, genre: n.genre,
           synopsis: n.synopsis, status: n.novel_status || 'Berlanjut',
           hue: n.cover_hue || 210, reads: n.read_count || 0,
+          cover_url: n.cover_url || null,
           chapters: (n.chapters || []).sort((a, b) => a.chapter_number - b.chapter_number)
             .map((c) => ({ id: c.id, n: c.chapter_number, title: c.title, content: c.content || '' })),
           reviews: (n.reviews || []).map((r) => ({ name: r.reviewer_name, rating: r.rating, comment: r.comment, date: (r.created_at || '').slice(0, 10) })),
@@ -201,6 +204,7 @@ export default {
             author_id: body.author_id || null,
             genre: String(body.genre).slice(0, 40),
             synopsis: String(body.synopsis).slice(0, 1000),
+            cover_url: body.cover_url ? String(body.cover_url).slice(0, 500) : null,
             status: 'pending',
             novel_status: 'Berlanjut',
             cover_hue: Math.floor(Math.random() * 360),
@@ -226,6 +230,46 @@ export default {
           }),
         });
         return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+      }
+
+      /* ---- POST /api/upload-cover ----
+         Unggah sampul novel ke Supabase Storage (bucket "covers").
+         Body: multipart/form-data, field "file". Validasi di sini:
+         hanya image/jpeg, image/png, image/webp; maksimal 2 MB.
+         Nama file unik: covers/<uuid>.<ext>. Kunci Supabase
+         dipakai dari env secrets (anon key + RLS); TIDAK PERNAH
+         service_role. Mengembalikan { "url": "<public URL>" }. */
+      if (request.method === 'POST' && parts.length === 2 && parts[0] === 'api' && parts[1] === 'upload-cover') {
+        let form;
+        try { form = await request.formData(); } catch (e) {
+          return badRequest(origin, 'Body harus multipart/form-data dengan field "file".');
+        }
+        const file = form.get('file');
+        if (!file || typeof file !== 'object' || !file.type) {
+          return badRequest(origin, 'File sampul wajib diunggah (field "file").');
+        }
+        const okTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+        const ext = okTypes[file.type];
+        if (!ext) return badRequest(origin, 'Format sampul harus JPG, PNG, atau WebP.');
+        if (file.size > 2 * 1024 * 1024) return badRequest(origin, 'Ukuran sampul maksimal 2 MB.');
+        const key = 'covers/' + crypto.randomUUID() + '.' + ext;
+        const upRes = await fetch(env.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/' + key, {
+          method: 'POST',
+          headers: {
+            apikey: env.SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + env.SUPABASE_ANON_KEY,
+            'Content-Type': file.type,
+            'x-upsert': 'false',
+          },
+          body: file,
+        });
+        if (!upRes.ok) {
+          let msg = 'Gagal mengunggah sampul ke penyimpanan.';
+          try { const j = JSON.parse(await upRes.text()); if (j && j.message) msg = j.message; } catch (e) { /* pakai pesan default */ }
+          return json({ error: msg }, 500, origin);
+        }
+        const publicUrl = env.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + key;
+        return json({ url: publicUrl }, 201, origin);
       }
 
       /* ---- POST /api/reviews ---- */

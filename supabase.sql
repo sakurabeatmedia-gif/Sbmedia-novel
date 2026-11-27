@@ -43,8 +43,8 @@
 -- Auth ini SEDERHANA untuk MVP, bukan auth kelas produksi
 -- seperti Supabase Auth. Kata sandi tidak pernah disimpan dalam
 -- bentuk asli: yang disimpan hanya salt acak + hash
--- SHA-256(salt + password). Hash dibuat di Worker (register)
--- atau di browser (mode demo). Lihat README.md.
+-- SHA-256(salt + password). Hash dibuat di Worker (register).
+-- Lihat README.md.
 create table if not exists public.authors (
   id uuid primary key default gen_random_uuid(),
   username text not null unique,
@@ -62,6 +62,7 @@ create table if not exists public.novels (
   author_id uuid references public.authors (id) on delete set null,
   genre text not null,
   synopsis text not null default '',
+  cover_url text,
   status text not null default 'pending'
     check (status in ('pending', 'approved', 'rejected')),
   novel_status text not null default 'Berlanjut'
@@ -76,6 +77,7 @@ create table if not exists public.novels (
 -- tambah kolom author_id dan hapus kolom email penulis.
 alter table public.novels
   add column if not exists author_id uuid references public.authors (id) on delete set null;
+alter table public.novels add column if not exists cover_url text;
 alter table public.novels drop column if exists author_email;
 
 -- ---------- Tabel: chapters ----------
@@ -170,3 +172,29 @@ as $$
   set read_count = read_count + 1
   where id = p_novel_id and status = 'approved';
 $$;
+
+-- ---------- Storage: bucket "covers" (sampul novel) ----------
+-- Bucket publik: siapa pun boleh MEMBACA sampul (supaya sampul
+-- tampil di kartu novel), tapi mengunggah hanya lewat anon key
+-- + Worker (validasi tipe dan ukuran dilakukan Worker sebelum
+-- upload: hanya JPG/PNG/WebP, maksimal 2 MB). Buat bucket ini
+-- sebelum mengunggah sampul pertama; tanpa bucket, upload
+-- sampul akan gagal.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('covers', 'covers', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 2097152,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+-- Kebijakan Storage untuk bucket covers (dibuat sekali saja,
+-- aman dijalankan ulang).
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'covers_read') then
+    create policy "covers_read" on storage.objects
+      for select to public using (bucket_id = 'covers');
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'covers_insert_anon') then
+    create policy "covers_insert_anon" on storage.objects
+      for insert to anon with check (bucket_id = 'covers');
+  end if;
+end $$;

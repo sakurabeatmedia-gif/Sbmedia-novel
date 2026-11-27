@@ -17,12 +17,14 @@
 //        "https://sbmedia-novel-api.<nama>.workers.dev"
 //   4. Jalankan supabase.sql di Supabase SQL Editor.
 //
-// MODE DEMO:
-//   Jika API_BASE kosong (""), website berjalan dalam Mode Demo
-//   dengan 6 novel contoh yang tersimpan di localStorage.
-//   Jika API_BASE terisi tapi Worker tidak bisa dihubungi,
-//   website menampilkan pesan error yang jelas (tidak diam-diam
-//   jatuh ke Mode Demo).
+// TANPA API:
+//   Jika API_BASE masih kosong (""), situs TIDAK menampilkan
+//   data apa pun — halaman menunjukkan state kosong yang
+//   jujur ("Belum ada novel") dan banner peringatan bahwa
+//   API belum tersambung. Pendaftaran akun, masuk, pengiriman
+//   naskah, dan ulasan semuanya menampilkan pesan bahwa
+//   koneksi API dibutuhkan. Tidak ada data yang disimpan
+//   di perangkat sebagai pengganti.
 //
 // PERINGATAN KERAS:
 //   JANGAN PERNAH memasukkan service_role key ke secrets Worker

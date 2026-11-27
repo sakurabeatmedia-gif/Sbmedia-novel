@@ -15,11 +15,11 @@ mengirim naskah gratis.
 | --- | --- |
 | `index.html` | Struktur halaman + navigasi (termasuk Masuk/Daftar) |
 | `styles.css` | Semua tampilan: desktop dan ponsel dibedakan |
-| `app.js` | Routing, data (API Worker / mode demo), semua halaman |
-| `config.js` | HANYA alamat API Worker (kosong = mode demo). Tidak ada kunci apa pun. |
+| `app.js` | Routing, data (API Worker), semua halaman |
+| `config.js` | HANYA alamat API Worker (kosong = API belum tersambung; situs menampilkan state kosong). Tidak ada kunci apa pun. |
 | `worker.js` | Cloudflare Worker: API perantara ke Supabase |
 | `wrangler.toml` | Konfigurasi deploy Worker |
-| `supabase.sql` | Skema tabel + RLS, dijalankan di Supabase SQL Editor |
+| `supabase.sql` | Skema tabel + RLS + bucket Storage `covers`, dijalankan di Supabase SQL Editor |
 | `assets/banners/` | 3 gambar banner event JPG asli (undian, festival-menulis, novel-populer) untuk carousel Beranda |
 | `README.md` | Dokumen ini |
 
@@ -36,7 +36,8 @@ Browser (app.js)  --->  Cloudflare Worker (worker.js)  --->  Supabase REST API
 ```
 
 - `config.js` hanya berisi `apiBase` (alamat Worker). Kosong berarti
-  Mode Demo.
+  API belum tersambung: situs menampilkan state kosong yang jujur
+  ("Belum ada novel") dan pesan yang jelas, bukan data palsu.
 - Worker memvalidasi input, lalu memanggil Supabase REST API dengan
   anon key dari `env`.
 - **JANGAN PERNAH memasukkan service_role key ke secrets Worker
@@ -54,8 +55,7 @@ kelas produksi seperti Supabase Auth**:
   `password_hash`, `salt`, `created_at`).
 - **Kata sandi tidak pernah disimpan dalam bentuk asli.** Yang
   disimpan hanya salt acak per pengguna + hash SHA-256(salt +
-  password). Hash dibuat di Worker saat daftar, atau di browser
-  saat Mode Demo.
+  password). Hash dibuat di Worker saat daftar.
 - Token sesi yang dikembalikan saat login hanyalah string acak yang
   disimpan di `localStorage` — **bukan JWT aman produksi** — dan
   tidak diverifikasi server saat mengirim naskah. Pola ini cukup
@@ -63,7 +63,7 @@ kelas produksi seperti Supabase Auth**:
   sensitif atau pembayaran. Untuk kebutuhan produksi, ganti dengan
   Supabase Auth atau JWT yang ditandatangani server.
 
-## Menjalankan secara lokal (Mode Demo)
+## Menjalankan secara lokal
 
 Tidak ada proses build. Cukup sajikan folder ini dengan server statis,
 misalnya:
@@ -77,10 +77,13 @@ python3 -m http.server 8000
 Jangan dibuka dengan `file://` langsung dari file explorer — fetch ke
 API bisa diblokir browser pada protokol file.
 
-**Mode Demo:** jika `apiBase` di `config.js` masih kosong, website
-berjalan dengan 6 novel contoh (fantasi, romansa, misteri, horor,
-komedi, aksi), masing-masing 3 bab dan beberapa ulasan. Akun penulis
-yang dibuat dalam mode demo tersimpan di localStorage browser saja.
+**Tanpa API, situs menampilkan state kosong yang jujur:** jika
+`apiBase` di `config.js` masih kosong, halaman menampilkan "Belum ada
+novel" dan banner peringatan bahwa API belum tersambung. Pendaftaran
+akun, masuk, pengiriman naskah, dan ulasan semuanya menampilkan pesan
+bahwa koneksi API dibutuhkan. Tidak ada data tiruan di situs ini —
+untuk melihat data sungguhan, sambungkan API Worker (langkah 1–3
+di bawah).
 
 ## Menghubungkan Supabase + Worker (langkah demi langkah)
 
@@ -92,8 +95,13 @@ yang dibuat dalam mode demo tersimpan di localStorage browser saja.
    `supabase.sql`, tempel, dan klik **Run**. File ini membuat tabel
    `authors`, `novels`, `chapters`, `reviews`, plus RLS dan fungsi
    `increment_novel_reads`. Jika tabel `novels` sudah ada dari skema
-   lama, SQL ini menambahkan kolom `author_id` dan menghapus kolom
-   `author_email` (form tulis tidak lagi meminta alamat kontak).
+   lama, SQL ini menambahkan kolom `author_id` dan `cover_url`, serta
+   menghapus kolom `author_email` (form tulis tidak lagi meminta
+   alamat kontak). File ini juga membuat bucket Storage publik
+   `covers` (batas 2 MB, hanya JPG/PNG/WebP) beserta kebijakannya:
+   siapa pun boleh membaca file sampul, mengunggah hanya lewat
+   anon key (dipakai Worker). Tanpa bucket ini, upload sampul
+   akan gagal.
 3. Buka **Settings > API**, salin **Project URL** dan **anon public
    key**. Keduanya HANYA dipakai sebagai secrets Worker di langkah
    berikutnya — jangan ditempel di file website mana pun.
@@ -131,10 +139,10 @@ const SB_NOVEL_CONFIG = {
 };
 ```
 
-Muat ulang halaman. Label "Mode Demo" akan hilang dan data sungguhan
-yang tampil. **Jika API terisi tapi Worker tidak bisa dihubungi,
-website menampilkan pesan error yang jelas — tidak diam-diam jatuh
-ke Mode Demo.**
+Muat ulang halaman. Banner peringatan API akan hilang dan data
+sungguhan yang tampil. **Jika API terisi tapi Worker tidak bisa
+dihubungi, website menampilkan pesan error yang jelas — tidak
+menampilkan data palsu.**
 
 ### 4. Deploy website (GitHub Pages)
 
@@ -144,12 +152,34 @@ ke Mode Demo.**
    folder `/ (root)`.
 4. Tunggu 1–2 menit, situs tampil di
    `https://<username>.github.io/sbmedia-novel/`.
-5. Tambahkan file `CNAME` berisi `novel-sbmedia.my.id`, lalu arahkan
+5. Tambahkan file `CNAME` berisi `novel.sbmedia.my.id`, lalu arahkan
    CNAME subdomain itu ke `<username>.github.io` di pengelola DNS.
 6. Pastikan origin `https://sakurabeatmedia-gif.github.io` dan
-   `https://novel-sbmedia.my.id` ada di `ALLOWED_ORIGINS` di
+   `https://novel.sbmedia.my.id` ada di `ALLOWED_ORIGINS` di
    `worker.js` (sudah ada secara default; edit dan deploy ulang
    Worker jika domain berubah).
+
+## Sampul novel (upload gambar)
+
+Penulis bisa mengunggah sampulnya sendiri di formulir Tulis Novel:
+
+1. Di formulir, pilih file gambar (JPG, PNG, atau WebP, maksimal
+   2 MB). Pratinjau gambar langsung tampil setelah dipilih; tombol
+   "Hapus sampul" membatalkan pilihan. File yang tidak valid
+   (format atau ukuran salah) ditolak dengan pesan yang jelas.
+2. Sampul bersifat opsional. Bila tidak diunggah, kartu novel
+   memakai placeholder netral CSS (gradasi + genre + judul).
+3. Saat naskah dikirim, file sampul diunggah dulu ke Worker
+   (`POST /api/upload-cover`, multipart/form-data, field `file`).
+   Worker memvalidasi ulang tipe dan ukuran, lalu menyimpan file
+   dengan nama unik (`covers/<uuid>.<ext>`) ke Supabase Storage
+   (bucket `covers`) dan mengembalikan URL publiknya.
+4. URL sampul itu disimpan sebagai `cover_url` novel, lalu tampil
+   di semua kartu novel (Beranda, Jelajahi, Detail, Pustaka) dan
+   di halaman Baca.
+5. Bila API belum tersambung, pengiriman naskah (termasuk sampul)
+   menampilkan pesan bahwa koneksi API dibutuhkan — naskah tidak
+   disimpan di perangkat.
 
 ## Alur naskah (kurasi)
 
@@ -210,9 +240,11 @@ Tentang, tidak ada section undian di Beranda.
 
 ## Catatan
 
-- Sampul novel dibuat dengan gradasi + pola CSS (tanpa gambar
-  eksternal), jadi situs tetap ringan dan cepat. Banner event memakai
-  gambar JPG asli di `assets/banners/` (masing-masing di bawah 500 KB).
+- Sampul novel yang diunggah penulis tersimpan di bucket Storage
+  `covers` di Supabase dan tampil sebagai gambar di kartu novel.
+  Novel tanpa sampul memakai placeholder gradasi + pola CSS, jadi
+  situs tetap ringan dan cepat. Banner event memakai gambar JPG
+  asli di `assets/banners/` (masing-masing di bawah 500 KB).
 - Tidak ada font eksternal berbayar atau API key pihak ketiga.
 - Desktop dan ponsel sengaja dibedakan: desktop lebar maks 1200px,
   carousel 21:9, grid novel 5 kolom, baris tren horizontal; ponsel
