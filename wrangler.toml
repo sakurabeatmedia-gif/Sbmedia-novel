@@ -1,9 +1,0 @@
-name = "sbmedia-novel-api"
-main = "worker.js"
-compatibility_date = "2026-11-28"
-
-# Secrets (JANGAN tulis nilainya di file ini):
-#   wrangler secret put SUPABASE_URL
-#   wrangler secret put SUPABASE_ANON_KEY
-# PERINGATAN: jangan pernah memasukkan service_role key ke
-# secrets Worker sekalipun. Worker ini memakai anon key + RLS.
