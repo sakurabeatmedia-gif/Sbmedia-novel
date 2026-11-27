@@ -10,8 +10,8 @@
    - Footer ramping: logo + tautan + copyright.
 
    DESKTOP dan PONSEL sengaja DIBEDAKAN:
-   - Desktop (>=769px): lebar maks 1200px, nav atas, carousel
-     21:9, grid novel 5 kolom, baris tren horizontal.
+   - Desktop (>=769px): lebar maks 1440px, nav atas, carousel
+     16:9, grid novel 5 kolom, baris tren horizontal.
    - Ponsel (<=768px): logo + ikon cari + hamburger, bottom
      nav, grid novel 2 kolom, kartu tetap vertikal.
    ============================================================ */
@@ -38,10 +38,11 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
 body {
   margin: 0; font-family: var(--font); background: var(--bg);
   color: var(--ink); line-height: 1.6; font-size: 16px;
+  overflow-x: clip; display: flex; flex-direction: column; min-height: 100vh;
 }
 a { color: var(--brand-dark); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -57,7 +58,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
   box-shadow: 0 1px 4px rgba(0, 0, 0, .05);
 }
 .header-inner {
-  max-width: 1200px; margin: 0 auto; padding: 0 24px;
+  max-width: 1440px; margin: 0 auto; padding: 0 24px;
   height: 60px; display: flex; align-items: center; gap: 24px;
 }
 .logo { display: flex; align-items: baseline; gap: 8px; color: var(--ink); flex: none; }
@@ -121,7 +122,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .btn-blue:hover { background: #1d4ed8; }
 
 /* ---------- Layout umum ---------- */
-.wrap { max-width: 1200px; margin: 0 auto; padding: 24px 24px 90px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 24px 24px 40px; flex: 1; width: 100%; }
 .page-head { margin-bottom: 20px; }
 .page-head h1 { font-size: 1.7rem; margin: 0 0 6px; line-height: 1.2; }
 .page-head p { color: var(--muted); margin: 0; max-width: 720px; }
@@ -477,7 +478,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 /* ---------- Footer ramping: satu baris logo + tautan, lalu copyright ---------- */
 .site-footer { background: #fff; border-top: 1px solid var(--line); margin-top: 40px; }
 .footer-inner {
-  max-width: 1200px; margin: 0 auto; padding: 22px 24px;
+  max-width: 1440px; margin: 0 auto; padding: 22px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
 }
 .site-footer a { color: var(--muted); }
@@ -491,6 +492,44 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 
 /* ---------- Navigasi bawah: hanya ponsel ---------- */
 .bottom-nav { display: none; }
+
+/* ============================================================
+   LEBAR MENENGAH (769–1150px) — mis. ponsel mode desktop:
+   header desktop terlalu lebar untuk layar segini, jadi kotak
+   cari pindah ke ikon, dan menu pindah ke hamburger di bawah
+   1024px. Tanpa ini halaman meluber ke samping dan konten
+   terlihat terpotong di kiri.
+   ============================================================ */
+@media (max-width: 1150px) {
+  .header-inner { gap: 16px; }
+  /* Kotak cari jadi dropdown dari ikon, seperti di ponsel */
+  .header-search {
+    display: none; position: absolute; top: 60px; left: 0; right: 0; max-width: none;
+    border-radius: 0; border: none; border-bottom: 1px solid var(--line);
+    padding: 12px 16px; background: #fff;
+  }
+  .header-search.open { display: flex; }
+  .search-toggle {
+    display: block; background: none; border: none;
+    color: var(--ink); padding: 8px; line-height: 1;
+  }
+}
+@media (max-width: 1024px) {
+  .logo-tag { display: none; }
+  /* Menu jadi dropdown hamburger, seperti di ponsel */
+  .main-nav {
+    display: none; position: absolute; top: 60px; left: 0; right: 0;
+    background: #fff; flex-direction: column; padding: 8px 16px 16px; gap: 2px;
+    border-bottom: 1px solid var(--line); box-shadow: 0 12px 24px rgba(0,0,0,.08);
+  }
+  .main-nav.open { display: flex; }
+  .main-nav a { padding: 13px 12px; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
+  .main-nav a.active::after { display: none; }
+  .hamburger {
+    display: block; background: none; border: none;
+    color: var(--ink); padding: 8px; line-height: 1;
+  }
+}
 
 /* ============================================================
    PONSEL (<=768px) — tampilan BERBEDA dari desktop
