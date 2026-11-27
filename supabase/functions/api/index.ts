@@ -38,6 +38,8 @@
      GET  /api/chapters?novel_id=...  isi bab sebuah novel
      POST /api/novels                 kirim novel baru (langsung tayang)
      POST /api/chapters               kirim bab baru (langsung tayang, min. 1500 kata)
+     PATCH /api/novels/:id             edit novel yang sudah terbit (hanya pemilik)
+     PATCH /api/chapters/:id           edit bab yang sudah terbit (hanya pemilik, min. 1500 kata)
      POST /api/reviews                kirim ulasan baru
      POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
@@ -74,7 +76,7 @@ function corsHeaders(origin: string): Record<string, string> {
   const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : "";
   return {
     "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
   };
@@ -89,6 +91,10 @@ function json(body: unknown, status: number, origin: string): Response {
 
 function badRequest(origin: string, message: string): Response {
   return json({ error: message }, 400, origin);
+}
+
+function forbidden(origin: string, message: string): Response {
+  return json({ error: message }, 403, origin);
 }
 
 /* ---------- Panggil Supabase REST API dengan anon key dari env ---------- */
@@ -356,6 +362,65 @@ async function handler(request: Request): Promise<Response> {
       return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
     }
 
+    /* ---- PATCH /api/novels/:id ----
+       Edit naskah yang sudah terbit (hanya pemiliknya).
+       Kepemilikan dicek dengan membandingkan author_id yang
+       dikirim klien dengan author_id novel di database —
+       model yang sama seperti kirim novel baru (MVP, lihat
+       catatan di atas). Status novel tidak bisa diubah. */
+    if (
+      request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "novels"
+    ) {
+      const novelId = decodeURIComponent(parts[2]);
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const rows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(novelId),
+      ) as NovelRow[];
+      const novel = rows && rows[0] ? rows[0] : null;
+      if (!novel) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (String(novel.author_id) !== String(body.author_id)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa mengeditnya.",
+        );
+      }
+      const patch: Record<string, unknown> = {};
+      if (body.title !== undefined) {
+        if (!String(body.title).trim()) {
+          return badRequest(origin, "Judul wajib diisi.");
+        }
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body.genre !== undefined) {
+        patch.genre = String(body.genre).slice(0, 40);
+      }
+      if (body.synopsis !== undefined) {
+        if (!String(body.synopsis).trim()) {
+          return badRequest(origin, "Sinopsis wajib diisi.");
+        }
+        patch.synopsis = String(body.synopsis).slice(0, 1000);
+      }
+      if (body.cover_url !== undefined) {
+        patch.cover_url = body.cover_url
+          ? String(body.cover_url).slice(0, 500)
+          : null;
+      }
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("novels?id=eq." + encodeURIComponent(novelId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: novelId }, 200, origin);
+    }
+
     /* ---- POST /api/chapters ---- */
     if (
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
@@ -386,6 +451,63 @@ async function handler(request: Request): Promise<Response> {
         }),
       }) as NovelRow[];
       return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+    }
+
+    /* ---- PATCH /api/chapters/:id ----
+       Edit bab yang sudah terbit (hanya pemilik novelnya).
+       Isi bab tetap minimal 1500 kata. Nomor bab tidak bisa
+       diubah lewat edit. */
+    if (
+      request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chapters"
+    ) {
+      const chapterId = decodeURIComponent(parts[2]);
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const chRows = await sbJson(
+        "chapters?id=eq." + encodeURIComponent(chapterId),
+      ) as ChapterRow[];
+      const ch = chRows && chRows[0] ? chRows[0] : null;
+      if (!ch) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const nRows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
+      ) as NovelRow[];
+      const novel = nRows && nRows[0] ? nRows[0] : null;
+      if (!novel || String(novel.author_id) !== String(body.author_id)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa mengedit bab ini.",
+        );
+      }
+      const patch: Record<string, unknown> = {};
+      if (body.title !== undefined) {
+        if (!String(body.title).trim()) {
+          return badRequest(origin, "Judul bab wajib diisi.");
+        }
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body.content !== undefined) {
+        if (countWords(body.content) < MIN_CHAPTER_WORDS) {
+          return badRequest(
+            origin,
+            "Isi bab minimal 1500 kata (saat ini baru " +
+              countWords(body.content) + " kata).",
+          );
+        }
+        patch.content = String(body.content);
+      }
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("chapters?id=eq." + encodeURIComponent(chapterId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: chapterId }, 200, origin);
     }
 
     /* ---- POST /api/upload-cover ----

@@ -138,6 +138,12 @@ create policy "novels_read_approved" on public.novels
 -- status dipaksa 'approved' (tidak ada antrean kurasi).
 create policy "novels_insert" on public.novels
   for insert with check (status = 'approved');
+-- Pemilik boleh mengedit novelnya yang sudah terbit (Edge Function
+-- memeriksa author_id sebelum update; policy hanya memastikan
+-- baris tetap berstatus 'approved').
+create policy "novels_update" on public.novels
+  for update using (status = 'approved')
+  with check (status = 'approved');
 -- Update / hapus hanya manual dari Dashboard pemilik (tidak ada
 -- policy untuk anon, jadi hanya pemilik yang bisa).
 
@@ -155,6 +161,10 @@ create policy "chapters_read_approved" on public.chapters
 -- status dipaksa 'approved' (tidak ada antrean kurasi).
 create policy "chapters_insert" on public.chapters
   for insert with check (status = 'approved');
+-- Pemilik boleh mengedit bab novelnya yang sudah terbit.
+create policy "chapters_update" on public.chapters
+  for update using (status = 'approved')
+  with check (status = 'approved');
 
 -- ---------- Kebijakan: reviews ----------
 -- Siapa pun boleh membaca ulasan yang sudah disetujui.

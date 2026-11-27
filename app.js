@@ -678,6 +678,7 @@ async function renderDetail(id) {
     '<div class="detail-actions">' +
     (first ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(first.id) + '">Mulai Membaca</a>' : '') +
     '<button class="btn btn-outline" type="button" id="libBtn">' + icon('bookmark', 16) + ' ' + (inLib ? 'Tersimpan di Pustaka' : 'Tambah ke Pustaka') + '</button>' +
+    (isOwner ? '<a class="btn btn-outline" href="#/edit-novel/' + esc(novel.id) + '">' + icon('pen', 16) + ' Edit Novel</a>' : '') +
     '</div></div></div>' +
     '<div class="detail-tabs" role="tablist">' +
     '<button type="button" class="active" id="tabSynopsis" role="tab" aria-selected="true">Sinopsis</button>' +
@@ -688,7 +689,8 @@ async function renderDetail(id) {
     '<button class="synopsis-more" type="button" id="synMore">Selengkapnya ' + icon('chevD', 16) + '</button></div>' +
     '<div class="detail-panel" id="panelChapters">' +
     '<ul class="chapter-list">' + (novel.chapters || []).map(c =>
-      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a></li>'
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      (isOwner ? '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit</a>' : '') + '</li>'
     ).join('') + '</ul>' +
     (isOwner ?
       '<form class="form-card" id="addChapterForm" novalidate style="margin-top:20px"><h3>Tambah Bab</h3>' +
@@ -1093,6 +1095,148 @@ async function renderAddChapter(novelId) {
   });
 }
 
+/* ---------- Halaman: Edit Novel (naskah yang sudah terbit) ----------
+   Hanya pemilik novel. Judul, genre, sinopsis, dan sampul bisa
+   diubah; nomor bab dan isi bab diedit lewat Edit Bab. ---------- */
+async function renderEditNovel(novelId) {
+  setActiveNav('write');
+  const session = getSession();
+  if (!session) {
+    try { sessionStorage.setItem('sbmedia_after_login', '#/edit-novel/' + novelId); } catch (e) { /* abaikan */ }
+    location.hash = '#/masuk';
+    return;
+  }
+  const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
+  NOVELS_CACHE = novels;
+  const novel = novels.find(n => String(n.id) === String(novelId));
+  if (!novel) { appEl.innerHTML = '<p class="empty">Novel tidak ditemukan.</p>'; return; }
+  if (!novel.author_id || String(session.author_id) !== String(novel.author_id)) {
+    appEl.innerHTML = '<p class="empty">Hanya pemilik novel yang bisa mengeditnya.</p>';
+    return;
+  }
+  const genreOpts = ['Fantasi', 'Romansa', 'Misteri', 'Horor', 'Komedi', 'Aksi', 'Lainnya'];
+  let coverUrl = novel.cover_url || null;
+  let coverFile = null;
+  appEl.innerHTML =
+    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Edit Novel</b></nav>' +
+    '<div class="page-head"><h1>Edit Novel — ' + esc(novel.title) + '</h1><p>Perubahan langsung tayang setelah disimpan.</p></div>' +
+    '<form class="form-card" id="editNovelForm" novalidate>' +
+    '<div id="editNovelMsg"></div>' +
+    '<div class="form-row"><label for="enTitle">Judul Novel <span class="req">*</span></label><input id="enTitle" required maxlength="120" value="' + esc(novel.title) + '"></div>' +
+    '<div class="form-row"><label for="enGenre">Genre <span class="req">*</span></label><select id="enGenre">' +
+      genreOpts.map(g => '<option' + (g === novel.genre ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div>' +
+    '<div class="form-row"><label for="enSynopsis">Sinopsis <span class="req">*</span></label><textarea id="enSynopsis" required maxlength="1000" style="min-height:140px">' + esc(novel.synopsis) + '</textarea></div>' +
+    '<div class="form-row"><label for="enCover">Sampul Novel</label>' +
+    (novel.cover_url ? '<div class="cover-preview" id="coverCurrent"><img src="' + esc(novel.cover_url) + '" alt="Sampul saat ini" style="max-width:160px;border-radius:10px"><p class="hint">Sampul saat ini. Unggah sampul baru untuk menggantinya, atau tekan Hapus sampul.</p><button class="btn btn-outline btn-small" type="button" id="coverRemoveBtn">Hapus sampul</button></div>' : '<p class="hint">Belum ada sampul. Unggah sampul baru di bawah ini.</p>') +
+    '<input id="enCover" type="file" accept="image/jpeg,image/png,image/webp" style="margin-top:10px"><p class="hint">JPG, PNG, atau WebP, maksimal 2 MB. Kosongkan bila tidak ingin mengubah sampul.</p><div class="cover-preview" id="coverPreview" hidden><img id="coverPreviewImg" alt="Pratinjau sampul baru"><p class="hint">Pratinjau sampul baru.</p></div><p class="cover-error" id="coverError" hidden></p></div>' +
+    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>';
+  const coverInput = document.getElementById('enCover');
+  const coverPreview = document.getElementById('coverPreview');
+  const coverPreviewImg = document.getElementById('coverPreviewImg');
+  const coverError = document.getElementById('coverError');
+  if (coverInput) coverInput.addEventListener('change', () => {
+    const file = coverInput.files && coverInput.files[0];
+    coverError.hidden = true;
+    if (!file) { coverFile = null; coverPreview.hidden = true; return; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      coverError.textContent = 'Format sampul harus JPG, PNG, atau WebP dan maksimal 2 MB.';
+      coverError.hidden = false;
+      coverFile = null; coverInput.value = ''; coverPreview.hidden = true; return;
+    }
+    coverFile = file;
+    const reader = new FileReader();
+    reader.onload = () => { coverPreviewImg.src = reader.result; coverPreview.hidden = false; };
+    reader.readAsDataURL(file);
+  });
+  const removeBtn = document.getElementById('coverRemoveBtn');
+  if (removeBtn) removeBtn.addEventListener('click', () => {
+    coverUrl = null;
+    const cur = document.getElementById('coverCurrent');
+    if (cur) cur.remove();
+  });
+  document.getElementById('editNovelForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('editNovelMsg');
+    const title = document.getElementById('enTitle').value.trim();
+    const genre = document.getElementById('enGenre').value;
+    const synopsis = document.getElementById('enSynopsis').value.trim();
+    if (!title || !synopsis) { msg.innerHTML = '<div class="form-error">Judul dan sinopsis wajib diisi.</div>'; return; }
+    try {
+      let finalCover = coverUrl;
+      if (coverFile) finalCover = await uploadCover(coverFile);
+      await apiRequest('/api/novels/' + encodeURIComponent(novel.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ author_id: session.author_id, title: title, genre: genre, synopsis: synopsis, cover_url: finalCover }),
+      });
+      NOVELS_CACHE = [];
+      msg.innerHTML = '<div class="form-ok">Perubahan sudah disimpan dan langsung tayang!</div>';
+      setTimeout(() => { location.hash = '#/novel/' + novel.id; }, 800);
+    } catch (err) {
+      msg.innerHTML = '<div class="form-error">Gagal menyimpan: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
+    }
+  });
+}
+
+/* ---------- Halaman: Edit Bab (bab yang sudah terbit) ----------
+   Hanya pemilik novel. Judul dan isi bab bisa diubah; nomor bab
+   tidak bisa diubah. Isi bab tetap minimal 1500 kata. ---------- */
+async function renderEditChapter(novelId, chapterId) {
+  setActiveNav('write');
+  const session = getSession();
+  if (!session) {
+    try { sessionStorage.setItem('sbmedia_after_login', '#/edit-bab/' + novelId + '/' + chapterId); } catch (e) { /* abaikan */ }
+    location.hash = '#/masuk';
+    return;
+  }
+  const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
+  NOVELS_CACHE = novels;
+  const novel = novels.find(n => String(n.id) === String(novelId));
+  if (!novel) { appEl.innerHTML = '<p class="empty">Novel tidak ditemukan.</p>'; return; }
+  const ch = (novel.chapters || []).find(c => String(c.id) === String(chapterId));
+  if (!ch) { appEl.innerHTML = '<p class="empty">Bab tidak ditemukan.</p>'; return; }
+  if (!novel.author_id || String(session.author_id) !== String(novel.author_id)) {
+    appEl.innerHTML = '<p class="empty">Hanya pemilik novel yang bisa mengedit bab ini.</p>';
+    return;
+  }
+  const content = await fetchChapterContent(novel.id, ch.id);
+  const words = (content || '').trim().split(/\s+/).filter(Boolean).length;
+  appEl.innerHTML =
+    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Edit Bab ' + ch.n + '</b></nav>' +
+    '<div class="page-head"><h1>Edit Bab ' + ch.n + ' — ' + esc(novel.title) + '</h1><p>Nomor bab tidak bisa diubah. Perubahan langsung tayang setelah disimpan.</p></div>' +
+    '<form class="form-card" id="editChapterForm" novalidate>' +
+    '<div id="editChapterMsg"></div>' +
+    '<div class="form-row"><label for="ecTitle">Judul Bab <span class="req">*</span></label><input id="ecTitle" required maxlength="120" value="' + esc(ch.title) + '"></div>' +
+    '<div class="form-row"><label for="ecContent">Isi Bab <span class="req">*</span></label><textarea id="ecContent" required style="min-height:260px">' + esc(content || '') + '</textarea><p class="hint"><span id="ecCount">' + words + ' kata</span> — minimal 1500 kata per bab.</p></div>' +
+    '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>';
+  const ecContent = document.getElementById('ecContent');
+  const ecCount = document.getElementById('ecCount');
+  if (ecContent && ecCount) {
+    ecContent.addEventListener('input', () => {
+      ecCount.textContent = ecContent.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
+    });
+  }
+  document.getElementById('editChapterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('editChapterMsg');
+    const title = document.getElementById('ecTitle').value.trim();
+    const newContent = ecContent.value.trim();
+    const w = newContent.split(/\s+/).filter(Boolean).length;
+    if (!title || !newContent) { msg.innerHTML = '<div class="form-error">Judul dan isi bab wajib diisi.</div>'; return; }
+    if (w < 1500) { msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + w + ' kata.</div>'; return; }
+    try {
+      await apiRequest('/api/chapters/' + encodeURIComponent(ch.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ author_id: session.author_id, title: title, content: newContent }),
+      });
+      NOVELS_CACHE = [];
+      msg.innerHTML = '<div class="form-ok">Bab ' + ch.n + ' sudah diperbarui dan langsung tayang!</div>';
+      setTimeout(() => { location.hash = '#/novel/' + novel.id; }, 800);
+    } catch (err) {
+      msg.innerHTML = '<div class="form-error">Gagal menyimpan: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
+    }
+  });
+}
+
 /* ---------- Router ---------- */
 function route() {
   const rawHash = location.hash || '#/';
@@ -1113,6 +1257,8 @@ function route() {
   if (page === 'baca' && parts[1] && parts[2]) return renderReader(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tulis') return renderWrite();
   if (page === 'tambah-bab' && parts[1]) return renderAddChapter(decodeURIComponent(parts[1]));
+  if (page === 'edit-novel' && parts[1]) return renderEditNovel(decodeURIComponent(parts[1]));
+  if (page === 'edit-bab' && parts[1] && parts[2]) return renderEditChapter(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tentang') return renderAbout();
   if (page === 'masuk') return renderLogin();
   if (page === 'daftar') return renderRegister();

@@ -400,6 +400,10 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .chapter-list li:last-child { border-bottom: none; }
 .chapter-list a { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; color: var(--ink); }
 .chapter-list a:hover { background: #fdf2f8; text-decoration: none; }
+.chapter-list li { display: flex; align-items: center; gap: 8px; }
+.chapter-list li > a:first-child { flex: 1; }
+.chapter-edit { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--brand-dark); padding: 6px 10px; border-radius: 999px; }
+.chapter-edit:hover { background: #fdf2f8; text-decoration: none; }
 .chapter-list .ch-num { color: var(--brand-dark); font-weight: 700; white-space: nowrap; }
 
 /* ---------- Ulasan ---------- */
