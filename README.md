@@ -185,11 +185,28 @@ Hitung mundur di Beranda dihitung otomatis ke akhir kuartal berjalan
 
 ## Event
 
-Beranda memakai carousel banner gambar JPG asli (3 slide bertumpuk,
-bergeser sendiri setiap 5 detik, dots + panah + swipe) dan section
-Event dengan 3 kartu: Undian Penulis, Festival Menulis (lomba menulis
-novel bertema festival — karya terbaik tampil di Beranda), dan Novel
-Terpopuler Bulan Ini (peringkat dari jumlah pembaca dan ulasan).
+Beranda memakai carousel banner gambar JPG asli (3 slide bertumpuk
+ala NovelToon — slide aktif besar di tengah, tetangganya mengintip
+lebih kecil dan pudar, bergeser sendiri setiap 5 detik, dots + panah
++ swipe). Info undian hanya ada di slide carousel dan di halaman
+Tentang, tidak ada section undian di Beranda.
+
+## Tampilan (meniru web novel sungguhan)
+
+- Header putih ala Wattpad/WebNovel: logo kiri, menu teks di tengah,
+  kotak cari, kanan Masuk + tombol pil pink "Tulis Novel".
+- Beranda: carousel, "Sedang Tren" (baris geser horizontal dengan
+  chevron, kartu sampul + judul + tag genre), "Terbaru" (grid 5
+  kolom), "Jelajahi Genre" (grid kartu genre 4 kolom). Tanpa kotak
+  statistik dan tanpa section penjelasan panjang.
+- Jelajahi: pil genre di atas grid; kartu vertikal sampul + judul +
+  sinopsis maksimal 2 baris, tanpa penulis di kartu.
+- Detail: breadcrumb, sampul besar di kiri, info kanan, tab
+  Sinopsis/Bab, daftar bab bernomor, "Anda Mungkin Juga Menyukai"
+  (6 kartu), tombol "Tambah ke Pustaka" (tersimpan di localStorage,
+  halaman Pustaka di `#/pustaka`).
+- Baca: header minimal, kolom putih sempit (720px), sampul kecil
+  di tengah atas, tombol Bab Sebelumnya/Berikutnya, lalu komentar.
 
 ## Catatan
 
@@ -198,8 +215,10 @@ Terpopuler Bulan Ini (peringkat dari jumlah pembaca dan ulasan).
   gambar JPG asli di `assets/banners/` (masing-masing di bawah 500 KB).
 - Tidak ada font eksternal berbayar atau API key pihak ketiga.
 - Desktop dan ponsel sengaja dibedakan: desktop lebar maks 1200px,
-  carousel 21:9, grid 4 kolom, grid event 3 kolom; ponsel 1 kolom,
-  carousel 16:10, bottom nav, kartu horizontal.
+  carousel 21:9, grid novel 5 kolom, baris tren horizontal; ponsel
+  logo + ikon cari + hamburger, carousel 16:10, bottom nav, grid
+  novel 2 kolom, kartu tetap vertikal (bukan 1 baris horizontal
+  seperti aplikasi).
 - Semua ikon UI memakai SVG inline — tidak ada emoji di navigasi
   atau UI utama.
 - Tidak ada halaman Pengaturan di dalam website.

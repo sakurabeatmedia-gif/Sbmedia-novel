@@ -48,7 +48,10 @@ const ICONS = {
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',
-  chevR: '<path d="m9 18 6-6-6-6"/>'
+  chevR: '<path d="m9 18 6-6-6-6"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'
 };
 function icon(name, size) {
   const sz = size || 20;
@@ -87,6 +90,18 @@ const LS_REVIEWS_KEY = 'sbmedia_local_reviews';
 const LS_READS_KEY = 'sbmedia_local_reads';
 const LS_SESSION_KEY = 'sbmedia_auth_session';
 const LS_AUTHORS_KEY = 'sbmedia_local_authors';
+const LS_LIBRARY_KEY = 'sbmedia_library';
+
+/* ---------- Pustaka (disimpan di localStorage perangkat) ---------- */
+function getLibraryIds() { return loadLocal(LS_LIBRARY_KEY, []); }
+function isInLibrary(id) { return getLibraryIds().some(x => String(x) === String(id)); }
+function toggleLibrary(id) {
+  const ids = getLibraryIds();
+  const i = ids.findIndex(x => String(x) === String(id));
+  if (i >= 0) ids.splice(i, 1); else ids.push(String(id));
+  saveLocal(LS_LIBRARY_KEY, ids);
+  return i < 0;
+}
 
 function getApiBase() {
   const base = window.SB_NOVEL_CONFIG || { apiBase: '' };
@@ -162,12 +177,6 @@ function lotterySectionHtml() {
     '<div class="lottery-side">' + countdownHtml() +
     '<a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></div></section>';
 }
-function lotteryCardHtml() {
-  return '<div class="lottery-card"><div><b>Undian Penulis — setiap 3 bulan, total hadiah jutaan rupiah.</b>' +
-    '<p>Novel yang tayang otomatis ikut undian. Pemenang diumumkan di website ini.</p></div>' +
-    countdownHtml() + '</div>';
-}
-
 /* ---------- Carousel banner event (gambar JPG asli) ----------
    3 slide BERTUMPUK (absolute), bergeser sendiri setiap
    5 detik (fade + geser), dots + panah + swipe sentuh. ---------- */
@@ -211,9 +220,18 @@ function initCarousel() {
   const slides = Array.from(car.querySelectorAll('.carousel-slide'));
   const dots = Array.from(car.querySelectorAll('.carousel-dot'));
   let current = 0;
+  /* Pola NovelToon: slide aktif besar di tengah, tetangganya
+     mengintip lebih kecil dan pudar di kiri/kanan. */
   function goTo(i) {
     current = (i + slides.length) % slides.length;
-    slides.forEach((sl, k) => { sl.classList.toggle('active', k === current); sl.setAttribute('aria-hidden', k !== current); });
+    const prev = (current - 1 + slides.length) % slides.length;
+    const next = (current + 1) % slides.length;
+    slides.forEach((sl, k) => {
+      sl.classList.toggle('active', k === current);
+      sl.classList.toggle('peek-left', k === prev);
+      sl.classList.toggle('peek-right', k === next);
+      sl.setAttribute('aria-hidden', k !== current);
+    });
     dots.forEach((d, k) => d.classList.toggle('active', k === current));
   }
   function restart() {
@@ -547,7 +565,37 @@ let NOVELS_CACHE = [];
 let browseState = { q: '', genre: 'Semua', status: 'Semua' };
 const GENRES = ['Semua', 'Fantasi', 'Romansa', 'Misteri', 'Horor', 'Komedi', 'Aksi'];
 
-function novelCard(n) {
+/* ---------- Kartu novel — 3 varian pola web novel ----------
+   trendCard: Wattpad "Sedang Tren" — sampul, judul, tag genre saja.
+   browseCard: NovelToon "You May Like" — sampul, judul, sinopsis
+     maksimal 2 baris, tanpa penulis di kartu.
+   recCard: WebNovel "Anda Mungkin Juga Menyukai" — sampul, judul,
+     penulis, rating. ---------- */
+function trendCard(n) {
+  return '<article class="trend-card">' +
+    '<a href="#/novel/' + esc(n.id) + '" aria-label="Buka ' + esc(n.title) + '">' +
+    '<div class="cover" style="' + coverStyle(n.hue) + '">' +
+    '<span class="cover-genre">' + esc(n.genre) + '</span>' +
+    '<span class="cover-title">' + esc(n.title) + '</span></div>' +
+    '<div class="trend-title">' + esc(n.title) + '</div>' +
+    '<div class="trend-tag">' + esc(n.genre) + (n.status === 'Tamat' ? ' &middot; Tamat' : '') + '</div></a></article>';
+}
+
+function browseCard(n) {
+  return '<article class="novel-card">' +
+    '<a href="#/novel/' + esc(n.id) + '" aria-label="Buka ' + esc(n.title) + '">' +
+    '<div class="cover" style="' + coverStyle(n.hue) + '">' +
+    '<span class="cover-genre">' + esc(n.genre) + '</span>' +
+    '<span class="cover-title">' + esc(n.title) + '</span></div></a>' +
+    '<div class="card-body"><h3><a href="#/novel/' + esc(n.id) + '">' + esc(n.title) + '</a></h3>' +
+    '<p class="card-synopsis">' + esc(n.synopsis) + '</p>' +
+    '<div class="card-meta">' +
+    '<span class="badge ' + (n.status === 'Tamat' ? 'badge-done' : n.status === 'Menunggu Kurasi' ? 'badge-pending' : 'badge-ongoing') + '">' + esc(n.status) + '</span>' +
+    '<span class="badge badge-genre ' + genreClass(n.genre) + '">' + esc(n.genre) + '</span>' +
+    '</div></div></article>';
+}
+
+function recCard(n) {
   const rating = avgRating(n);
   return '<article class="novel-card">' +
     '<a href="#/novel/' + esc(n.id) + '" aria-label="Buka ' + esc(n.title) + '">' +
@@ -556,14 +604,8 @@ function novelCard(n) {
     '<span class="cover-title">' + esc(n.title) + '</span></div></a>' +
     '<div class="card-body"><h3><a href="#/novel/' + esc(n.id) + '">' + esc(n.title) + '</a></h3>' +
     '<p class="card-author">oleh ' + esc(n.author) + '</p>' +
-    '<p class="card-synopsis">' + esc(n.synopsis) + '</p>' +
-    '<div class="card-meta">' +
-    '<span class="badge ' + (n.status === 'Tamat' ? 'badge-done' : n.status === 'Menunggu Kurasi' ? 'badge-pending' : 'badge-ongoing') + '">' + esc(n.status) + '</span>' +
-    '<span class="badge badge-genre ' + genreClass(n.genre) + '">' + esc(n.genre) + '</span>' +
-    '<span>' + stars(rating) + ' ' + (rating ? rating.toFixed(1) : '-') + '</span>' +
-    '<span class="meta-reads">' + icon('eye', 15) + ' ' + fmtNum(n.reads) + ' dibaca</span>' +
-    '<span>' + (n.chapters ? n.chapters.length : 0) + ' bab</span>' +
-    '</div></div></article>';
+    '<div class="card-meta"><span>' + stars(rating) + ' ' + (rating ? rating.toFixed(1) : '-') + '</span></div>' +
+    '</div></article>';
 }
 
 function setActiveNav(route) {
@@ -579,7 +621,6 @@ function setActiveNav(route) {
 
 function renderAuthArea() {
   const area = document.getElementById('authArea');
-  const navLogin = document.getElementById('navLogin');
   const session = getSession();
   if (!area) return;
   if (session) {
@@ -587,10 +628,8 @@ function renderAuthArea() {
       '<button class="btn-logout" type="button" id="logoutBtn">Keluar</button>';
     const btn = document.getElementById('logoutBtn');
     if (btn) btn.addEventListener('click', logout);
-    if (navLogin) navLogin.style.display = 'none';
   } else {
-    area.innerHTML = '<a class="btn-login" href="#/masuk">Masuk</a><a class="btn-register" href="#/daftar">Daftar</a>';
-    if (navLogin) navLogin.style.display = '';
+    area.innerHTML = '<a class="btn-login" href="#/masuk">Masuk</a>';
   }
 }
 
@@ -623,41 +662,70 @@ function goAfterLogin() {
   location.hash = target;
 }
 
-/* ---------- Halaman: Beranda ---------- */
+/* ---------- Halaman: Beranda (pola Wattpad/NovelToon) ----------
+   Carousel banner, lalu "Sedang Tren" (baris geser horizontal
+   dengan chevron), "Terbaru" (grid 5 kolom), "Jelajahi Genre".
+   Tanpa statistik, tanpa section penjelasan panjang. Info undian
+   HANYA di slide carousel dan di halaman Tentang. ---------- */
 async function renderHome() {
   setActiveNav('home');
   const novels = await fetchNovels();
   NOVELS_CACHE = novels;
   const sorted = [...novels].sort((a, b) => (b.reads || 0) - (a.reads || 0));
-  const popular = sorted.slice(0, 4);
-  const newest = [...novels].sort((a, b) => (b.id || '').localeCompare(a.id || '')).slice(0, 4);
+  const trending = sorted.slice(0, 10);
+  const newest = [...novels].sort((a, b) => (b.id || '').localeCompare(a.id || '')).slice(0, 10);
+  const genreCounts = {};
+  novels.forEach(n => { genreCounts[n.genre] = (genreCounts[n.genre] || 0) + 1; });
+  const genreList = GENRES.filter(g => g !== 'Semua');
   appEl.innerHTML =
     carouselHtml() +
     apiErrorBox() +
-    '<h2 class="section-title">Paling Banyak Dibaca</h2>' +
-    (popular.length ? '<div class="novel-grid">' + popular.map(novelCard).join('') + '</div>' : '<p class="empty">Belum ada novel yang tampil.</p>') +
-    '<h2 class="section-title">Terbaru</h2>' +
-    (newest.length ? '<div class="novel-grid">' + newest.map(novelCard).join('') + '</div>' : '') +
-    '<p style="text-align:center;margin-top:28px"><a class="btn btn-dark" href="#/jelajahi">Lihat Semua Novel &rarr;</a></p>';
+    '<div class="section-head"><h2>Sedang Tren</h2>' +
+    '<div class="trend-nav"><button type="button" id="trendPrev" aria-label="Geser ke kiri">' + icon('chevL', 20) + '</button>' +
+    '<button type="button" id="trendNext" aria-label="Geser ke kanan">' + icon('chevR', 20) + '</button></div></div>' +
+    (trending.length ? '<div class="trend-row" id="trendRow">' + trending.map(trendCard).join('') + '</div>' : '<p class="empty">Belum ada novel yang tampil.</p>') +
+    '<div class="section-head"><h2>Terbaru</h2><a class="section-link" href="#/jelajahi">Lihat Semua &rarr;</a></div>' +
+    (newest.length ? '<div class="novel-grid">' + newest.map(trendCard).join('') + '</div>' : '') +
+    '<div class="section-head"><h2>Jelajahi Genre</h2></div>' +
+    '<div class="genre-grid">' + genreList.map(g =>
+      '<a class="genre-card" href="#/jelajahi?genre=' + encodeURIComponent(g) + '">' +
+      '<span class="genre-dot" style="' + coverStyle(genreHue(g)) + '">' + esc(g.charAt(0)) + '</span>' +
+      '<span><b>' + esc(g) + '</b><span>' + (genreCounts[g] || 0) + ' novel</span></span></a>'
+    ).join('') + '</div>';
   initCarousel();
+  const row = document.getElementById('trendRow');
+  const prevBtn = document.getElementById('trendPrev');
+  const nextBtn = document.getElementById('trendNext');
+  if (row) {
+    const step = () => Math.max(200, row.clientWidth * 0.8);
+    if (prevBtn) prevBtn.addEventListener('click', () => row.scrollBy({ left: -step(), behavior: 'smooth' }));
+    if (nextBtn) nextBtn.addEventListener('click', () => row.scrollBy({ left: step(), behavior: 'smooth' }));
+  }
+}
+function genreHue(genre) {
+  const map = { 'Fantasi': 265, 'Romansa': 350, 'Misteri': 210, 'Horor': 150, 'Komedi': 45, 'Aksi': 0, 'Lainnya': 280 };
+  return map[genre] == null ? 280 : map[genre];
 }
 
-/* ---------- Halaman: Jelajahi ---------- */
+/* ---------- Halaman: Jelajahi (pola NovelToon/WebNovel) ----------
+   Pil genre di atas grid, kotak cari, kartu vertikal: sampul,
+   judul, sinopsis maksimal 2 baris — tanpa penulis di kartu. ---------- */
 async function renderBrowse() {
   setActiveNav('browse');
   const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
   NOVELS_CACHE = novels;
   appEl.innerHTML =
-    '<div class="page-head"><h1>Jelajahi Novel</h1><p>Cari berdasarkan judul, penulis, atau genre. Klik kartu novel untuk membaca sinopsis, daftar bab, dan ulasan pembaca.</p></div>' +
+    '<div class="page-head"><h1>Jelajahi Novel</h1><p>Cari berdasarkan judul, penulis, atau genre.</p></div>' +
     apiErrorBox() +
-    '<div class="browse-layout"><aside class="filters"><h2>Filter</h2>' +
-    '<div class="filter-group"><label for="fStatus">Status</label>' +
-    '<select id="fStatus"><option>Semua</option><option>Berlanjut</option><option>Tamat</option></select></div>' +
-    '<div class="filter-group"><label>Genre</label><div class="genre-chips" id="genreChips">' +
+    '<div class="browse-tools">' +
+    '<div class="genre-chips" id="genreChips">' +
     GENRES.map(g => '<button class="chip' + (browseState.genre === g ? ' active' : '') + '" data-genre="' + esc(g) + '">' + esc(g) + '</button>').join('') +
-    '</div></div></aside>' +
-    '<div><div class="search-bar"><input id="fSearch" type="search" placeholder="Cari judul atau penulis…" value="' + esc(browseState.q) + '" aria-label="Cari novel"></div>' +
-    '<div id="browseResults"></div></div></div>';
+    '</div>' +
+    '<div class="browse-row"><div class="search-bar"><input id="fSearch" type="search" placeholder="Cari judul atau penulis…" value="' + esc(browseState.q) + '" aria-label="Cari novel"></div>' +
+    '<select class="status-select" id="fStatus" aria-label="Filter status"><option>Semua</option><option>Berlanjut</option><option>Tamat</option></select></div>' +
+    '</div>' +
+    '<p class="browse-count" id="browseCount"></p>' +
+    '<div id="browseResults"></div>';
 
   const statusSel = $('#fStatus');
   statusSel.value = browseState.status;
@@ -670,8 +738,9 @@ async function renderBrowse() {
       const okS = browseState.status === 'Semua' || n.status === browseState.status;
       return okQ && okG && okS;
     });
+    $('#browseCount').textContent = 'Menampilkan ' + list.length + ' novel.';
     $('#browseResults').innerHTML = list.length
-      ? '<p style="color:var(--muted)">Menampilkan ' + list.length + ' novel.</p><div class="novel-grid">' + list.map(novelCard).join('') + '</div>'
+      ? '<div class="novel-grid">' + list.map(browseCard).join('') + '</div>'
       : '<p class="empty">Tidak ada novel yang cocok dengan pencarianmu. Coba kata kunci atau genre lain.</p>';
   }
   $('#fSearch').addEventListener('input', applyFilters);
@@ -686,7 +755,25 @@ async function renderBrowse() {
   applyFilters();
 }
 
-/* ---------- Halaman: Detail Novel ---------- */
+/* ---------- Halaman: Pustaka (novel yang disimpan) ---------- */
+async function renderLibrary() {
+  setActiveNav('library');
+  const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
+  NOVELS_CACHE = novels;
+  const saved = novels.filter(n => isInLibrary(n.id));
+  appEl.innerHTML =
+    '<div class="page-head"><h1>Pustaka</h1><p>Novel yang kamu simpan dari halaman detail. Tersimpan di perangkat ini.</p></div>' +
+    apiErrorBox() +
+    (saved.length
+      ? '<p class="browse-count">' + saved.length + ' novel tersimpan.</p><div class="novel-grid">' + saved.map(browseCard).join('') + '</div>'
+      : '<p class="empty">Pustakamu masih kosong. Buka halaman detail novel lalu tekan "Tambah ke Pustaka".</p>');
+}
+
+/* ---------- Halaman: Detail Novel (pola WebNovel/NovelToon) ----------
+   Breadcrumb, sampul besar di kiri, info kanan (penulis, metadata
+   berikon, rating, tombol pil), tab Sinopsis/Bab, sinopsis
+   terpotong + perluas, daftar bab BERNOMOR, "Anda Mungkin Juga
+   Menyukai" (6 kartu: sampul, judul, penulis, rating), ulasan. ---------- */
 async function renderDetail(id) {
   setActiveNav('browse');
   const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
@@ -698,34 +785,75 @@ async function renderDetail(id) {
   }
   const rating = avgRating(novel);
   const first = novel.chapters && novel.chapters[0];
+  const inLib = isInLibrary(novel.id);
+  const recs = novels.filter(n => String(n.id) !== String(novel.id) && n.genre === novel.genre)
+    .concat(novels.filter(n => String(n.id) !== String(novel.id) && n.genre !== novel.genre))
+    .slice(0, 6);
   appEl.innerHTML =
-    '<p><a href="#/jelajahi">&larr; Kembali ke Jelajahi</a></p>' +
-    '<div class="detail-layout"><div class="cover detail-cover" style="' + coverStyle(novel.hue) + '">' +
+    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/">Beranda</a> / <a href="#/jelajahi?genre=' + encodeURIComponent(novel.genre) + '">' + esc(novel.genre) + '</a> / <b>' + esc(novel.title) + '</b></nav>' +
+    '<div class="detail-hero"><div class="cover detail-cover" style="' + coverStyle(novel.hue) + '">' +
     '<span class="cover-genre">' + esc(novel.genre) + '</span><span class="cover-title">' + esc(novel.title) + '</span></div>' +
     '<div class="detail-info"><h1>' + esc(novel.title) + '</h1>' +
-    '<p class="detail-meta">oleh <strong>' + esc(novel.author) + '</strong> &middot; ' + esc(novel.genre) + ' &middot; ' + esc(novel.status) + '</p>' +
-    '<div>' + stars(rating) + ' <strong>' + (rating ? rating.toFixed(1) : '-') + '</strong> dari ' + (novel.reviews || []).length + ' ulasan</div>' +
-    '<div class="stat-row"><div class="stat"><b>' + fmtNum(novel.reads) + '</b><span>Pembaca</span></div>' +
-    '<div class="stat"><b>' + (novel.chapters ? novel.chapters.length : 0) + '</b><span>Bab</span></div>' +
-    '<div class="stat"><b>' + (novel.reviews || []).length + '</b><span>Ulasan</span></div></div>' +
-    '<p>' + esc(novel.synopsis) + '</p>' +
+    '<p class="detail-author">oleh <b>' + esc(novel.author) + '</b></p>' +
+    '<div class="detail-meta-row">' +
+    '<span>' + esc(novel.genre) + '</span>' +
+    '<span>' + esc(novel.status) + '</span>' +
+    '<span>' + icon('book', 16) + ' ' + (novel.chapters ? novel.chapters.length : 0) + ' bab</span>' +
+    '<span>' + icon('eye', 16) + ' ' + fmtNum(novel.reads) + ' dibaca</span>' +
+    '</div>' +
+    '<div class="detail-rating">' + stars(rating) + ' <strong>' + (rating ? rating.toFixed(1) : '-') + '</strong><span style="color:var(--muted)">dari ' + (novel.reviews || []).length + ' ulasan</span></div>' +
     '<div class="detail-actions">' +
-    (first ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(first.id) + '">Mulai Membaca Bab 1</a>' : '') +
-    '<a class="btn btn-outline" href="#/tulis">Tulis Novel Sendiri</a></div>' +
-    '<h2 class="section-title">Daftar Bab</h2>' +
+    (first ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(first.id) + '">Mulai Membaca</a>' : '') +
+    '<button class="btn btn-outline" type="button" id="libBtn">' + icon('bookmark', 16) + ' ' + (inLib ? 'Tersimpan di Pustaka' : 'Tambah ke Pustaka') + '</button>' +
+    '</div></div></div>' +
+    '<div class="detail-tabs" role="tablist">' +
+    '<button type="button" class="active" id="tabSynopsis" role="tab" aria-selected="true">Sinopsis</button>' +
+    '<button type="button" id="tabChapters" role="tab" aria-selected="false">Bab (' + (novel.chapters ? novel.chapters.length : 0) + ')</button>' +
+    '</div>' +
+    '<div class="detail-panel active" id="panelSynopsis">' +
+    '<p class="synopsis-clamped" id="synText">' + esc(novel.synopsis) + '</p>' +
+    '<button class="synopsis-more" type="button" id="synMore">Selengkapnya ' + icon('chevD', 16) + '</button></div>' +
+    '<div class="detail-panel" id="panelChapters">' +
     '<ul class="chapter-list">' + (novel.chapters || []).map(c =>
-      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">Bab ' + c.n + '</span> — ' + esc(c.title) + '</span><span>&rarr;</span></a></li>'
-    ).join('') + '</ul>' +
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a></li>'
+    ).join('') + '</ul></div>' +
+    (recs.length ? '<h2 class="section-title">Anda Mungkin Juga Menyukai</h2><div class="novel-grid">' + recs.map(recCard).join('') + '</div>' : '') +
     '<h2 class="section-title">Ulasan Pembaca</h2>' +
-    '<div id="reviewList">' + (novel.reviews || []).map(r =>
+    '<div id="reviewList">' + ((novel.reviews || []).length ? (novel.reviews || []).map(r =>
       '<div class="review"><div class="review-head"><b>' + esc(r.name) + '</b><span>' + stars(r.rating) + '</span><time>' + esc(r.date || '') + '</time></div><p>' + esc(r.comment) + '</p></div>'
-    ).join('') + '</div>' +
+    ).join('') : '<p class="empty">Belum ada ulasan. Jadilah yang pertama memberi ulasan.</p>') + '</div>' +
     '<form class="review-form" id="reviewForm"><h3>Tulis Ulasanmu</h3>' +
     '<div class="form-row"><label for="rvName">Nama <span class="req">*</span></label><input id="rvName" required maxlength="60" placeholder="Namamu"></div>' +
     '<div class="form-row"><label for="rvRating">Rating <span class="req">*</span></label><select id="rvRating"><option value="5">5 — Sangat bagus</option><option value="4">4 — Bagus</option><option value="3">3 — Cukup</option><option value="2">2 — Kurang</option><option value="1">1 — Tidak suka</option></select></div>' +
     '<div class="form-row"><label for="rvComment">Ulasan <span class="req">*</span></label><textarea id="rvComment" required maxlength="1000" placeholder="Apa yang kamu suka dari novel ini?"></textarea></div>' +
-    '<p id="rvMsg"></p><button class="btn btn-primary" type="submit">Kirim Ulasan</button></form>' +
-    '</div></div>';
+    '<p id="rvMsg"></p><button class="btn btn-primary" type="submit">Kirim Ulasan</button></form>';
+
+  const libBtn = document.getElementById('libBtn');
+  if (libBtn) libBtn.addEventListener('click', () => {
+    const added = toggleLibrary(novel.id);
+    libBtn.innerHTML = icon('bookmark', 16) + ' ' + (added ? 'Tersimpan di Pustaka' : 'Tambah ke Pustaka');
+  });
+  const tabS = document.getElementById('tabSynopsis');
+  const tabC = document.getElementById('tabChapters');
+  const panelS = document.getElementById('panelSynopsis');
+  const panelC = document.getElementById('panelChapters');
+  function showTab(which) {
+    const syn = which === 'synopsis';
+    tabS.classList.toggle('active', syn);
+    tabC.classList.toggle('active', !syn);
+    tabS.setAttribute('aria-selected', syn);
+    tabC.setAttribute('aria-selected', !syn);
+    panelS.classList.toggle('active', syn);
+    panelC.classList.toggle('active', !syn);
+  }
+  tabS.addEventListener('click', () => showTab('synopsis'));
+  tabC.addEventListener('click', () => showTab('chapters'));
+  const synMore = document.getElementById('synMore');
+  const synText = document.getElementById('synText');
+  synMore.addEventListener('click', () => {
+    const clamped = synText.classList.toggle('synopsis-clamped');
+    synMore.innerHTML = (clamped ? 'Selengkapnya ' : 'Tutup ') + icon('chevD', 16);
+  });
 
   $('#reviewForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -747,8 +875,11 @@ async function renderDetail(id) {
   });
 }
 
-/* ---------- Halaman: Baca Bab ---------- */
-let readerFont = 1.12;
+/* ---------- Halaman: Baca Bab (pola Wattpad/WebNovel) ----------
+   Header minimal (panah kembali + judul di tengah), kolom putih
+   sempit, sampul kecil di tengah atas, judul novel tebal di
+   tengah, judul bab, paragraf rata kiri, tombol Bab Sebelumnya /
+   Bab Berikutnya, lalu komentar/ulasan. ---------- */
 async function renderReader(novelId, chapterId) {
   setActiveNav('browse');
   const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
@@ -763,20 +894,23 @@ async function renderReader(novelId, chapterId) {
   const prev = idx > 0 ? novel.chapters[idx - 1] : null;
   const next = idx < novel.chapters.length - 1 ? novel.chapters[idx + 1] : null;
   appEl.innerHTML =
-    '<p><a href="#/novel/' + esc(novel.id) + '">&larr; ' + esc(novel.title) + '</a></p>' +
-    '<div class="reader-toolbar"><span><strong>' + esc(novel.title) + '</strong> — Bab ' + ch.n + '</span>' +
-    '<div class="font-controls"><span>Ukuran huruf:</span>' +
-    '<button type="button" id="fontDown" aria-label="Perkecil huruf">A-</button>' +
-    '<button type="button" id="fontUp" aria-label="Perbesar huruf">A+</button></div></div>' +
-    '<article class="reader-body"><h1>' + esc(ch.title) + '</h1>' +
-    '<p class="reader-sub">Bab ' + ch.n + ' &middot; ' + esc(novel.title) + ' &middot; oleh ' + esc(novel.author) + '</p>' +
-    '<div class="reader-text" id="readerText" style="font-size:' + readerFont + 'rem">' + (content ? para(content) : '<p>Isi bab belum tersedia.</p>') + '</div></article>' +
+    '<div class="reader-top"><a href="#/novel/' + esc(novel.id) + '">' + icon('chevL', 20) + ' Kembali</a>' +
+    '<h2>' + esc(novel.title) + '</h2><span class="reader-top-spacer"></span></div>' +
+    '<article class="reader-body">' +
+    '<div class="reader-cover"><div class="cover" style="' + coverStyle(novel.hue) + '">' +
+    '<span class="cover-genre">' + esc(novel.genre) + '</span><span class="cover-title">' + esc(novel.title) + '</span></div></div>' +
+    '<p class="reader-novel-title">' + esc(novel.title) + '</p>' +
+    '<h1 class="reader-chapter-title">Bab ' + ch.n + ': ' + esc(ch.title) + '</h1>' +
+    '<div class="reader-text">' + (content ? para(content) : '<p>Isi bab belum tersedia.</p>') + '</div></article>' +
     '<div class="reader-nav">' +
-    (prev ? '<a class="btn btn-outline" href="#/baca/' + esc(novel.id) + '/' + esc(prev.id) + '">&larr; Bab ' + prev.n + ': ' + esc(prev.title) + '</a>' : '<span></span>') +
-    (next ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(next.id) + '">Bab ' + next.n + ': ' + esc(next.title) + ' &rarr;</a>' : '<a class="btn btn-outline" href="#/novel/' + esc(novel.id) + '">Kembali ke Detail</a>') +
-    '</div>';
-  $('#fontDown').addEventListener('click', () => { readerFont = Math.max(0.95, readerFont - 0.12); $('#readerText').style.fontSize = readerFont + 'rem'; });
-  $('#fontUp').addEventListener('click', () => { readerFont = Math.min(1.5, readerFont + 0.12); $('#readerText').style.fontSize = readerFont + 'rem'; });
+    (prev ? '<a class="btn btn-outline" href="#/baca/' + esc(novel.id) + '/' + esc(prev.id) + '">&larr; Bab Sebelumnya</a>' : '<span></span>') +
+    (next ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(next.id) + '">Bab Berikutnya &rarr;</a>' : '<a class="btn btn-outline" href="#/novel/' + esc(novel.id) + '">Kembali ke Detail</a>') +
+    '</div>' +
+    '<div class="reader-comments"><h2 class="section-title">Komentar Pembaca</h2>' +
+    ((novel.reviews || []).length ? (novel.reviews || []).map(r =>
+      '<div class="review"><div class="review-head"><b>' + esc(r.name) + '</b><span>' + stars(r.rating) + '</span><time>' + esc(r.date || '') + '</time></div><p>' + esc(r.comment) + '</p></div>'
+    ).join('') : '<p class="empty">Belum ada komentar untuk novel ini.</p>') +
+    '<p style="text-align:center"><a class="btn btn-outline" href="#/novel/' + esc(novel.id) + '">Tulis Ulasan di Halaman Detail</a></p></div>';
 }
 
 /* ---------- Halaman: Tulis Novel ----------
@@ -798,7 +932,6 @@ function renderWrite() {
     '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
     '<div class="lucky-box"><b>Jika beruntung, novel Anda akan diadaptasi.</b>' +
     '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis terpilih dihubungi lewat pengumuman resmi SB_Media.</p></div>' +
-    lotteryCardHtml() +
     '<form class="form-card" id="writeForm" novalidate>' +
     '<div id="writeMsg"></div>' +
     '<div class="form-row"><label for="wTitle">Judul Novel <span class="req">*</span></label><input id="wTitle" required maxlength="120" placeholder="Contoh: Pedang Cahaya Arunika"></div>' +
@@ -944,11 +1077,20 @@ function renderAbout() {
 
 /* ---------- Router ---------- */
 function route() {
-  const hash = location.hash || '#/';
-  const parts = hash.replace(/^#\//, '').split('/').filter(Boolean);
+  const rawHash = location.hash || '#/';
+  const hash = rawHash.replace(/^#\//, '');
+  const qIndex = hash.indexOf('?');
+  const pathPart = qIndex >= 0 ? hash.slice(0, qIndex) : hash;
+  const query = qIndex >= 0 ? new URLSearchParams(hash.slice(qIndex + 1)) : new URLSearchParams();
+  const parts = pathPart.split('/').filter(Boolean);
   const page = parts[0] || '';
   if (page === '') return renderHome();
-  if (page === 'jelajahi') return renderBrowse();
+  if (page === 'jelajahi') {
+    if (query.get('q') != null) browseState.q = query.get('q') || '';
+    if (query.get('genre')) browseState.genre = query.get('genre');
+    return renderBrowse();
+  }
+  if (page === 'pustaka') return renderLibrary();
   if (page === 'novel' && parts[1]) return renderDetail(decodeURIComponent(parts[1]));
   if (page === 'baca' && parts[1] && parts[2]) return renderReader(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tulis') return renderWrite();
@@ -963,6 +1105,24 @@ document.getElementById('hamburger').addEventListener('click', () => {
   const nav = document.getElementById('mainNav');
   const open = nav.classList.toggle('open');
   document.getElementById('hamburger').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+/* Kotak cari di header: kirim ke #/jelajahi?q=... */
+const headerSearchForm = document.getElementById('headerSearchForm');
+if (headerSearchForm) headerSearchForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = document.getElementById('headerSearchInput').value.trim();
+  browseState.q = q;
+  browseState.genre = 'Semua';
+  location.hash = '#/jelajahi?q=' + encodeURIComponent(q);
+  document.getElementById('headerSearchForm').classList.remove('open');
+});
+/* Tombol ikon cari di ponsel: buka/tutup kotak cari */
+const searchToggle = document.getElementById('searchToggle');
+if (searchToggle) searchToggle.addEventListener('click', () => {
+  const form = document.getElementById('headerSearchForm');
+  const open = form.classList.toggle('open');
+  searchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) document.getElementById('headerSearchInput').focus();
 });
 window.addEventListener('hashchange', route);
 renderAuthArea();
