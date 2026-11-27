@@ -1,21 +1,23 @@
 // ============================================================
 // SB_Media — Novel: config.js
 // ============================================================
-// File ini HANYA berisi alamat API perantara (Cloudflare
-// Worker). TIDAK ADA kunci apa pun di file ini — tidak ada
-// anon key, tidak ada URL Supabase, dan tidak ada kunci
-// lain. Frontend hanya bicara ke Worker, Worker yang
-// memegang kunci Supabase sebagai secrets di server.
+// File ini HANYA berisi alamat API perantara (Supabase Edge
+// Function "api"). TIDAK ADA kunci apa pun di file ini — tidak
+// ada anon key, tidak ada service role key, dan tidak ada
+// kunci lain. Frontend hanya bicara ke Edge Function, Edge
+// Function yang memegang kunci Supabase sebagai secrets di
+// server (Deno.env).
 //
 // CARA MENGISI:
-//   1. Deploy worker.js ke Cloudflare Workers (lihat README.md
-//      dan wrangler.toml).
-//   2. Set secrets di Worker:
-//        wrangler secret put SUPABASE_URL
-//        wrangler secret put SUPABASE_ANON_KEY
-//   3. Isi API_BASE di bawah ini dengan URL Worker, contoh:
-//        "https://sbmedia-novel-api.<nama>.workers.dev"
-//   4. Jalankan supabase.sql di Supabase SQL Editor.
+//   1. Deploy Edge Function (lihat README.md):
+//        supabase link --project-ref omjfsrkzhmmfwxhrpvww
+//        supabase secrets set SUPABASE_URL=...
+//        supabase secrets set SUPABASE_ANON_KEY=...
+//        supabase functions deploy api
+//   2. Jalankan supabase.sql di Supabase SQL Editor.
+//   3. apiBase di bawah ini sudah diisi dengan URL Edge
+//      Function proyek ini — tidak perlu diubah kecuali
+//      proyek Supabase diganti.
 //
 // TANPA API:
 //   Jika API_BASE masih kosong (""), situs TIDAK menampilkan
@@ -27,14 +29,15 @@
 //   di perangkat sebagai pengganti.
 //
 // PERINGATAN KERAS:
-//   JANGAN PERNAH memasukkan service_role key ke secrets Worker
-//   sekalipun. Service_role melewati semua RLS dan setara dengan
-//   akses penuh ke database. Worker ini dirancang memakai anon
-//   key + RLS saja (lihat komentar di worker.js dan supabase.sql).
+//   JANGAN PERNAH memasukkan service role key ke secrets Edge
+//   Function sekalipun. service role melewati semua RLS dan
+//   setara dengan akses penuh ke database. Edge Function ini
+//   dirancang memakai anon key + RLS saja (lihat komentar di
+//   supabase/functions/api/index.ts dan supabase.sql).
 // ============================================================
 
 const SB_NOVEL_CONFIG = {
-  apiBase: "" // contoh: "https://sbmedia-novel-api.<nama>.workers.dev"
+  apiBase: "https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api"
 };
 
 // Jangan ubah baris di bawah ini.

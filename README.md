@@ -15,11 +15,10 @@ mengirim naskah gratis.
 | --- | --- |
 | `index.html` | Struktur halaman + navigasi (termasuk Masuk/Daftar) |
 | `styles.css` | Semua tampilan: desktop dan ponsel dibedakan |
-| `app.js` | Routing, data (API Worker), semua halaman |
-| `config.js` | HANYA alamat API Worker (kosong = API belum tersambung; situs menampilkan state kosong). Tidak ada kunci apa pun. |
-| `worker.js` | Cloudflare Worker: API perantara ke Supabase |
-| `wrangler.toml` | Konfigurasi deploy Worker |
-| `supabase.sql` | Skema tabel + RLS + bucket Storage `covers`, dijalankan di Supabase SQL Editor |
+| `app.js` | Routing, data (API Edge Function), semua halaman |
+| `config.js` | HANYA alamat API Edge Function (sudah terisi URL function proyek ini; kosong = API belum tersambung, situs menampilkan state kosong). Tidak ada kunci apa pun. |
+| `supabase/functions/api/index.ts` | Supabase Edge Function "api": seluruh logika API (auth, validasi, upload sampul) — Deno, tanpa dependensi eksternal |
+| `supabase.sql` | HANYA skema tabel + RLS + bucket Storage `covers`, dijalankan di Supabase SQL Editor. Tidak ada logika API di sini. |
 | `assets/banners/` | 3 gambar banner event JPG asli (undian, festival-menulis, novel-populer) untuk carousel Beranda |
 | `README.md` | Dokumen ini |
 
@@ -29,22 +28,31 @@ Frontend **tidak pernah** bicara langsung ke Supabase dan **tidak
 memegang kunci apa pun**:
 
 ```
-Browser (app.js)  --->  Cloudflare Worker (worker.js)  --->  Supabase REST API
-   hanya fetch ke          memegang SUPABASE_URL dan          anon key + RLS
-   API_BASE + /api/...     SUPABASE_ANON_KEY sebagai
-                           secrets (env), bukan hardcode
+Browser (app.js)  --->  Supabase Edge Function "api"  --->  Supabase
+   hanya fetch ke          (supabase/functions/api/      Postgres + Storage
+   API_BASE + /api/...     index.ts, Deno)               (REST API, anon
+                           memegang SUPABASE_URL dan     key + RLS)
+                           SUPABASE_ANON_KEY sebagai
+                           secrets (Deno.env),
+                           bukan hardcode
 ```
 
-- `config.js` hanya berisi `apiBase` (alamat Worker). Kosong berarti
-  API belum tersambung: situs menampilkan state kosong yang jujur
-  ("Belum ada novel") dan pesan yang jelas, bukan data palsu.
-- Worker memvalidasi input, lalu memanggil Supabase REST API dengan
-  anon key dari `env`.
-- **JANGAN PERNAH memasukkan service_role key ke secrets Worker
-  sekalipun.** Worker sengaja memakai anon key + Row Level Security
-  (RLS): anon hanya boleh membaca data berstatus `approved` dan
-  mengirim data baru berstatus `pending`. Service_role melewati
-  semua RLS dan setara dengan akses penuh ke database.
+- SQL (`supabase.sql`) HANYA berisi struktur data + aturan akses:
+  tabel, indeks, RLS, fungsi `increment_novel_reads`, dan bucket
+  Storage `covers`. Semua logika API (auth, validasi, upload)
+  tinggal di Edge Function.
+- `config.js` hanya berisi `apiBase` (alamat Edge Function).
+  Kosong berarti API belum tersambung: situs menampilkan state
+  kosong yang jujur ("Belum ada novel") dan pesan yang jelas,
+  bukan data palsu.
+- Edge Function memvalidasi input, lalu memanggil Supabase REST
+  API dengan anon key dari `Deno.env`.
+- **JANGAN PERNAH memasukkan service role key ke secrets Edge
+  Function sekalipun.** Function sengaja memakai anon key + Row
+  Level Security (RLS): anon hanya boleh membaca data berstatus
+  `approved` dan mengirim data baru berstatus `pending`.
+  service role melewati semua RLS dan setara dengan akses penuh
+  ke database.
 
 ## Kejujuran soal login (auth MVP)
 
@@ -55,7 +63,7 @@ kelas produksi seperti Supabase Auth**:
   `password_hash`, `salt`, `created_at`).
 - **Kata sandi tidak pernah disimpan dalam bentuk asli.** Yang
   disimpan hanya salt acak per pengguna + hash SHA-256(salt +
-  password). Hash dibuat di Worker saat daftar.
+  password). Hash dibuat di Edge Function saat daftar.
 - Token sesi yang dikembalikan saat login hanyalah string acak yang
   disimpan di `localStorage` — **bukan JWT aman produksi** — dan
   tidak diverifikasi server saat mengirim naskah. Pola ini cukup
@@ -82,10 +90,10 @@ API bisa diblokir browser pada protokol file.
 novel" dan banner peringatan bahwa API belum tersambung. Pendaftaran
 akun, masuk, pengiriman naskah, dan ulasan semuanya menampilkan pesan
 bahwa koneksi API dibutuhkan. Tidak ada data tiruan di situs ini —
-untuk melihat data sungguhan, sambungkan API Worker (langkah 1–3
+untuk melihat data sungguhan, sambungkan Edge Function (langkah 1–3
 di bawah).
 
-## Menghubungkan Supabase + Worker (langkah demi langkah)
+## Menghubungkan Supabase + Edge Function (langkah demi langkah)
 
 ### 1. Siapkan tabel di Supabase
 
@@ -100,49 +108,45 @@ di bawah).
    alamat kontak). File ini juga membuat bucket Storage publik
    `covers` (batas 2 MB, hanya JPG/PNG/WebP) beserta kebijakannya:
    siapa pun boleh membaca file sampul, mengunggah hanya lewat
-   anon key (dipakai Worker). Tanpa bucket ini, upload sampul
+   anon key (dipakai Edge Function). Tanpa bucket ini, upload sampul
    akan gagal.
 3. Buka **Settings > API**, salin **Project URL** dan **anon public
-   key**. Keduanya HANYA dipakai sebagai secrets Worker di langkah
-   berikutnya — jangan ditempel di file website mana pun.
+   key**. Keduanya HANYA dipakai sebagai secrets Edge Function di
+   langkah berikutnya — jangan ditempel di file website mana pun.
 
-### 2. Deploy Cloudflare Worker
+### 2. Deploy Edge Function "api"
 
-Butuh akun Cloudflare gratis dan `wrangler` terpasang:
+Butuh Supabase CLI terpasang dan login (token akses dari
+dashboard Supabase):
 
 ```bash
-npm install -g wrangler
 cd sbmedia-novel
-wrangler login
-wrangler secret put SUPABASE_URL
-# tempel Project URL Supabase saat diminta
-wrangler secret put SUPABASE_ANON_KEY
-# tempel anon public key saat diminta
-wrangler deploy
+supabase link --project-ref omjfsrkzhmmfwxhrpvww
+supabase secrets set SUPABASE_URL=https://omjfsrkzhmmfwxhrpvww.supabase.co
+supabase secrets set SUPABASE_ANON_KEY=<anon public key dari langkah 1>
+supabase functions deploy api
 ```
 
-Perintah terakhir memakai `wrangler.toml` (nama Worker
-`sbmedia-novel-api`). Setelah deploy, Cloudflare menampilkan URL
-Worker, contoh: `https://sbmedia-novel-api.<nama>.workers.dev`.
+Setelah deploy, function tampil di
+`https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api` —
+alamat yang sama dengan yang sudah terisi di `config.js`.
 
-> Alternatif tanpa terminal: di dashboard Cloudflare, **Workers &
-> Pages > Create > Worker**, tempel isi `worker.js`, lalu atur dua
-> secrets di **Settings > Variables > Secrets**.
+### 3. Tes endpoint
 
-### 3. Isi alamat API di website
+```bash
+# daftar novel (kosong bila belum ada novel yang disetujui)
+curl https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api/api/novels
 
-Edit `config.js`, isi `apiBase` dengan URL Worker dari langkah 2:
-
-```js
-const SB_NOVEL_CONFIG = {
-  apiBase: "https://sbmedia-novel-api.<nama>.workers.dev"
-};
+# daftar akun penulis
+curl -X POST https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"penulis1","display_name":"Penulis Satu","password":"rahasia123","password_confirm":"rahasia123"}'
 ```
 
-Muat ulang halaman. Banner peringatan API akan hilang dan data
-sungguhan yang tampil. **Jika API terisi tapi Worker tidak bisa
-dihubungi, website menampilkan pesan error yang jelas — tidak
-menampilkan data palsu.**
+Muat ulang halaman website. Banner peringatan API akan hilang dan
+data sungguhan yang tampil. **Jika API terisi tapi Edge Function
+tidak bisa dihubungi, website menampilkan pesan error yang jelas —
+tidak menampilkan data palsu.**
 
 ### 4. Deploy website (GitHub Pages)
 
@@ -156,8 +160,8 @@ menampilkan data palsu.**
    CNAME subdomain itu ke `<username>.github.io` di pengelola DNS.
 6. Pastikan origin `https://sakurabeatmedia-gif.github.io` dan
    `https://novel.sbmedia.my.id` ada di `ALLOWED_ORIGINS` di
-   `worker.js` (sudah ada secara default; edit dan deploy ulang
-   Worker jika domain berubah).
+   `supabase/functions/api/index.ts` (sudah ada secara default;
+   edit dan deploy ulang function jika domain berubah).
 
 ## Sampul novel (upload gambar)
 
@@ -169,9 +173,9 @@ Penulis bisa mengunggah sampulnya sendiri di formulir Tulis Novel:
    (format atau ukuran salah) ditolak dengan pesan yang jelas.
 2. Sampul bersifat opsional. Bila tidak diunggah, kartu novel
    memakai placeholder netral CSS (gradasi + genre + judul).
-3. Saat naskah dikirim, file sampul diunggah dulu ke Worker
+3. Saat naskah dikirim, file sampul diunggah dulu ke Edge Function
    (`POST /api/upload-cover`, multipart/form-data, field `file`).
-   Worker memvalidasi ulang tipe dan ukuran, lalu menyimpan file
+   Edge Function memvalidasi ulang tipe dan ukuran, lalu menyimpan file
    dengan nama unik (`covers/<uuid>.<ext>`) ke Supabase Storage
    (bucket `covers`) dan mengembalikan URL publiknya.
 4. URL sampul itu disimpan sebagai `cover_url` novel, lalu tampil

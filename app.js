@@ -1,17 +1,16 @@
 /* ============================================================
    SB_Media — Novel: app.js
-   Routing hash (#/), data lewat API perantara (Cloudflare
-   Worker), dan semua halaman: Beranda, Jelajahi, Detail,
+   Routing hash (#/), data lewat API perantara (Supabase Edge Function), dan semua halaman: Beranda, Jelajahi, Detail,
    Baca, Tulis, Tentang, Masuk, Daftar.
    ------------------------------------------------------------
    KEAMANAN — BACA DULU:
    - TIDAK ADA kunci apa pun di file ini. Frontend hanya
-     memanggil API Worker (alamatnya di config.js). Kunci
-     Supabase dipegang Worker sebagai secrets di server.
+     memanggil API Edge Function (alamatnya di config.js). Kunci
+     Supabase dipegang Edge Function sebagai secrets di server.
    - Login memakai akun sederhana (tabel `authors`): username
      + kata sandi. Kata sandi TIDAK PERNAH disimpan dalam
      bentuk asli — yang disimpan hanya salt + hash SHA-256.
-     Hash dibuat di Worker saat daftar.
+     Hash dibuat di Edge Function saat daftar.
    - Ini auth SEDERHANA untuk MVP, bukan auth kelas produksi
      seperti Supabase Auth. Token sesi hanyalah string acak
      yang disimpan di localStorage (bukan JWT aman produksi).
@@ -86,7 +85,7 @@ function genreClass(genre) {
 
 /* ---------- Konfigurasi API (HANYA dari config.js) ----------
    apiBase kosong = API belum tersambung (state kosong yang
-   jujur, bukan data palsu). Terisi = panggil Worker. ---------- */
+   jujur, bukan data palsu). Terisi = panggil Edge Function. ---------- */
 const LS_SESSION_KEY = 'sbmedia_auth_session';
 const LS_LIBRARY_KEY = 'sbmedia_library';
 
@@ -265,9 +264,9 @@ function saveLocal(key, val) {
 
 /* ============================================================
    AUTH — akun penulis (username + kata sandi)
-   Akun tersimpan di Supabase tabel `authors` lewat Worker.
+   Akun tersimpan di Supabase tabel `authors` lewat Edge Function.
    Kata sandi tidak pernah disimpan dalam bentuk asli: hanya
-   salt + hash SHA-256 yang dibuat di Worker.
+   salt + hash SHA-256 yang dibuat di Edge Function.
    ============================================================ */
 function isValidUsername(u) { return /^[a-zA-Z0-9_]{3,}$/.test(u || ''); }
 function isValidPassword(p) { return typeof p === 'string' && p.length >= 6; }
@@ -285,7 +284,7 @@ async function registerAccount(form) {
   if (!isValidPassword(form.password)) throw new Error('Kata sandi minimal 6 karakter.');
   if (form.password !== form.passwordConfirm) throw new Error('Konfirmasi kata sandi tidak cocok.');
   if (!isApiMode()) {
-    throw new Error('Pendaftaran akun membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README).');
+    throw new Error('Pendaftaran akun membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README).');
   }
   return apiRequest('/api/auth/register', {
     method: 'POST',
@@ -295,7 +294,7 @@ async function registerAccount(form) {
 async function loginAccount(username, password) {
   if (!username || !password) throw new Error('Username dan kata sandi wajib diisi.');
   if (!isApiMode()) {
-    throw new Error('Masuk membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README).');
+    throw new Error('Masuk membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README).');
   }
   return apiRequest('/api/auth/login', {
     method: 'POST',
@@ -308,13 +307,13 @@ function logout() {
   location.hash = '#/';
 }
 
-/* ---------- Lapisan data: HANYA lewat API Worker ----------
+/* ---------- Lapisan data: HANYA lewat API Edge Function ----------
    Tidak ada cadangan lokal dan tidak ada data palsu. Bila
    API belum tersambung atau gagal, fungsi-fungsi di bawah
    mengembalikan daftar kosong / melempar error yang jelas. ---------- */
 async function fetchNovels() {
   if (!isApiMode()) {
-    apiError = 'API belum tersambung. Isi apiBase di config.js dengan URL Worker (lihat README).';
+    apiError = 'API belum tersambung. Isi apiBase di config.js dengan URL Edge Function (lihat README).';
     updateStatusBanner();
     return [];
   }
@@ -345,7 +344,7 @@ async function incrementReads(novelId) {
 
 async function submitReview(novelId, review) {
   if (!isApiMode()) {
-    throw new Error('Ulasan membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README).');
+    throw new Error('Ulasan membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README).');
   }
   await apiRequest('/api/reviews', {
     method: 'POST',
@@ -355,7 +354,7 @@ async function submitReview(novelId, review) {
 
 async function submitNovel(form) {
   if (!isApiMode()) {
-    throw new Error('Pengiriman naskah membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README).');
+    throw new Error('Pengiriman naskah membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README).');
   }
   const created = await apiRequest('/api/novels', {
     method: 'POST',
@@ -372,15 +371,15 @@ async function submitNovel(form) {
   });
 }
 
-/* ---------- Unggah sampul novel ke Worker ----------
+/* ---------- Unggah sampul novel ke Edge Function ----------
    Validasi di browser (tipe + ukuran) hanyalah lapisan
-   pertama; Worker memvalidasi ulang sebelum menyimpan ke
+   pertama; Edge Function memvalidasi ulang sebelum menyimpan ke
    Supabase Storage. Mengembalikan URL publik sampul. ---------- */
 async function uploadCover(file) {
   const okTypes = ['image/jpeg', 'image/png', 'image/webp'];
   if (!okTypes.includes(file.type)) throw new Error('Format sampul harus JPG, PNG, atau WebP.');
   if (file.size > 2 * 1024 * 1024) throw new Error('Ukuran sampul maksimal 2 MB.');
-  if (!isApiMode()) throw new Error('Pengiriman naskah membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README).');
+  if (!isApiMode()) throw new Error('Pengiriman naskah membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README).');
   const fd = new FormData();
   fd.append('file', file);
   const res = await fetch(getApiBase() + '/api/upload-cover', { method: 'POST', body: fd });
@@ -478,10 +477,10 @@ function updateStatusBanner() {
   if (!statusBanner) return;
   if (!isApiMode()) {
     statusBanner.className = 'status-banner';
-    statusBanner.innerHTML = icon('alert', 16) + ' API belum tersambung — situs membutuhkan API Worker untuk menampilkan novel. Isi apiBase di config.js (lihat README).';
+    statusBanner.innerHTML = icon('alert', 16) + ' API belum tersambung — situs membutuhkan API Edge Function untuk menampilkan novel. Isi apiBase di config.js (lihat README).';
   } else if (apiError) {
     statusBanner.className = 'status-banner error';
-    statusBanner.innerHTML = icon('alert', 16) + ' Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Worker, lalu muat ulang halaman.';
+    statusBanner.innerHTML = icon('alert', 16) + ' Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Edge Function, lalu muat ulang halaman.';
   } else {
     statusBanner.className = 'status-banner live';
     statusBanner.innerHTML = icon('check', 16) + ' Terhubung ke API SB_Media — menampilkan data sungguhan.';
@@ -491,7 +490,7 @@ function updateStatusBanner() {
 function apiErrorBox() {
   if (!apiError) return '';
   return '<div class="error-box"><strong>Gagal memuat data dari server API.</strong><br>' + esc(apiError) +
-    '<br>Periksa alamat API di config.js dan pastikan Worker sudah di-deploy dan secrets-nya sudah diatur. Novel tidak ditampilkan selama API tidak bisa dihubungi.</div>';
+    '<br>Periksa alamat API di config.js dan pastikan Edge Function sudah di-deploy dan secrets-nya sudah diatur. Novel tidak ditampilkan selama API tidak bisa dihubungi.</div>';
 }
 
 function afterLoginTarget() {
@@ -774,7 +773,7 @@ function renderWrite() {
     '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis terpilih dihubungi lewat pengumuman resmi SB_Media.</p></div>' +
     '<form class="form-card" id="writeForm" novalidate>' +
     '<div id="writeMsg"></div>' +
-    (!isApiMode() ? '<div class="form-error">Pengiriman naskah membutuhkan koneksi API. Sambungkan API Worker dulu (lihat README) — naskah tidak disimpan di perangkat ini.</div>' : '') +
+    (!isApiMode() ? '<div class="form-error">Pengiriman naskah membutuhkan koneksi API. Sambungkan API Edge Function dulu (lihat README) — naskah tidak disimpan di perangkat ini.</div>' : '') +
     '<div class="form-row"><label for="wTitle">Judul Novel <span class="req">*</span></label><input id="wTitle" required maxlength="120" placeholder="Contoh: Pedang Cahaya Arunika"></div>' +
     '<div class="form-row"><label for="wAuthor">Nama Penulis</label><input id="wAuthor" readonly value="' + esc(session.display_name || session.username) + '"><p class="hint">Nama penulis mengikuti akunmu (' + esc(session.username) + ') dan tidak bisa diubah di sini.</p></div>' +
     '<div class="form-row"><label for="wGenre">Genre <span class="req">*</span></label><select id="wGenre"><option>Fantasi</option><option>Romansa</option><option>Misteri</option><option>Horor</option><option>Komedi</option><option>Aksi</option><option>Lainnya</option></select></div>' +

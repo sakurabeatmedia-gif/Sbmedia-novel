@@ -5,26 +5,26 @@
 --   1. Buka Supabase Dashboard > pilih project Anda.
 --   2. Buka SQL Editor > New query.
 --   3. Salin seluruh isi file ini, tempel, lalu klik Run.
---   4. Deploy Cloudflare Worker (worker.js) dan atur secrets-nya
+--   4. Deploy Edge Function (supabase/functions/api) dan atur secrets-nya
 --      (lihat README.md). TIDAK ADA kunci Supabase di kode
---      website: frontend hanya bicara ke Worker, Worker yang
+--      website: frontend hanya bicara ke Edge Function, Edge Function yang
 --      memegang anon key sebagai secret.
 --
 -- CATATAN ARSITEKTUR — KENAPA ANON KEY + RLS, BUKAN service_role:
---   - Worker memanggil Supabase REST API memakai ANON KEY.
+--   - Edge Function memanggil Supabase REST API memakai ANON KEY.
 --     Anon key tunduk pada Row Level Security (RLS), jadi
---     Worker tidak bisa membaca/mengubah apa pun di luar
+--     Edge Function tidak bisa membaca/mengubah apa pun di luar
 --     policy di bawah ini.
 --   - service_role key MELEWATI RLS sepenuhnya. Jika kunci itu
---     bocor atau dipakai Worker, siapa pun yang menguasai Worker
+--     bocor atau dipakai Edge Function, siapa pun yang menguasai Edge Function
 --     bisa mengubah status naskah, menghapus data, dan membaca
 --     hash kata sandi tanpa batas. Karena itu service_role
 --     TIDAK PERNAH dipakai di sini, baik di website maupun di
---     Worker. Kurasi (mengubah status pending -> approved)
+--     Edge Function. Kurasi (mengubah status pending -> approved)
 --     dilakukan manual oleh pemilik di Supabase Dashboard.
 --
 --   - Semua tabel memakai RLS.
---   - Pengunjung (anon, lewat Worker) boleh MEMBACA novel/bab/
+--   - Pengunjung (anon, lewat Edge Function) boleh MEMBACA novel/bab/
 --     ulasan yang sudah berstatus 'approved'.
 --   - Pengunjung boleh MENGIRIM novel/bab/ulasan baru, tapi
 --     status awalnya selalu 'pending' (menunggu kurasi).
@@ -43,7 +43,7 @@
 -- Auth ini SEDERHANA untuk MVP, bukan auth kelas produksi
 -- seperti Supabase Auth. Kata sandi tidak pernah disimpan dalam
 -- bentuk asli: yang disimpan hanya salt acak + hash
--- SHA-256(salt + password). Hash dibuat di Worker (register).
+-- SHA-256(salt + password). Hash dibuat di Edge Function (register).
 -- Lihat README.md.
 create table if not exists public.authors (
   id uuid primary key default gen_random_uuid(),
@@ -120,10 +120,10 @@ alter table public.chapters enable row level security;
 alter table public.reviews enable row level security;
 
 -- ---------- Kebijakan: authors ----------
--- Anon (lewat Worker) boleh membaca akun untuk login.
+-- Anon (lewat Edge Function) boleh membaca akun untuk login.
 create policy "authors_read" on public.authors
   for select using (true);
--- Anon boleh mendaftarkan akun baru. Worker memeriksa dulu
+-- Anon boleh mendaftarkan akun baru. Edge Function memeriksa dulu
 -- apakah username sudah dipakai sebelum insert.
 create policy "authors_insert" on public.authors
   for insert with check (true);
@@ -176,7 +176,7 @@ $$;
 -- ---------- Storage: bucket "covers" (sampul novel) ----------
 -- Bucket publik: siapa pun boleh MEMBACA sampul (supaya sampul
 -- tampil di kartu novel), tapi mengunggah hanya lewat anon key
--- + Worker (validasi tipe dan ukuran dilakukan Worker sebelum
+-- + Edge Function (validasi tipe dan ukuran dilakukan Edge Function sebelum
 -- upload: hanya JPG/PNG/WebP, maksimal 2 MB). Buat bucket ini
 -- sebelum mengunggah sampul pertama; tanpa bucket, upload
 -- sampul akan gagal.
