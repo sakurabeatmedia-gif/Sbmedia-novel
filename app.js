@@ -2,7 +2,7 @@
    SB_Media — Novel: app.js
    Routing hash (#/), data Supabase-first dengan fallback demo,
    dan semua halaman: Beranda, Jelajahi, Detail, Baca, Tulis,
-   Tentang, Pengaturan.
+   Tentang.
    ------------------------------------------------------------
    KEAMANAN: hanya anon key yang dipakai di browser. Jangan
    pernah menyimpan service_role key di file ini atau di
@@ -42,18 +42,16 @@ function para(text) {
   return text.split(/\n\s*\n/).map(p => '<p>' + esc(p.trim()) + '</p>').join('');
 }
 
-/* ---------- Konfigurasi Supabase (config.js + Pengaturan) ---------- */
-const LS_CONFIG_KEY = 'sbmedia_sb_config';
+/* ---------- Konfigurasi Supabase (HANYA dari config.js) ----------
+   URL + anon key diisi di file config.js oleh pemilik website.
+   TIDAK ADA halaman pengaturan di UI: pengunjung tidak boleh
+   melihat atau mengubah sambungan Supabase. ---------- */
 const LS_LOCAL_KEY = 'sbmedia_local_novels';
 const LS_REVIEWS_KEY = 'sbmedia_local_reviews';
 const LS_READS_KEY = 'sbmedia_local_reads';
 
 function getConfig() {
   const base = window.SUPABASE_CONFIG || { url: '', anonKey: '' };
-  try {
-    const saved = JSON.parse(localStorage.getItem(LS_CONFIG_KEY) || 'null');
-    if (saved && saved.url) return { url: saved.url, anonKey: saved.anonKey || '' };
-  } catch (e) { /* abaikan localStorage rusak */ }
   return { url: (base.url || '').trim(), anonKey: (base.anonKey || '').trim() };
 }
 function isLive() {
@@ -349,10 +347,10 @@ function setActiveNav(route) {
 function updateModeBanner() {
   if (isLive()) {
     modeBanner.className = 'mode-banner live';
-    modeBanner.innerHTML = '&#10003; Terhubung ke Supabase — menampilkan data sungguhan. <a href="#/pengaturan">Pengaturan</a>';
+    modeBanner.innerHTML = '&#10003; Terhubung ke Supabase — menampilkan data sungguhan.';
   } else {
     modeBanner.className = 'mode-banner';
-    modeBanner.innerHTML = 'Mode Demo — sambungkan Supabase untuk data sungguhan. <a href="#/pengaturan">Sambungkan Supabase</a>';
+    modeBanner.innerHTML = 'Mode Demo — menampilkan novel contoh.';
   }
 }
 
@@ -565,7 +563,7 @@ function renderWrite() {
       e.target.reset();
       window.scrollTo(0, 0);
     } catch (err) {
-      msg.innerHTML = '<div class="form-error">Gagal mengirim naskah. Periksa sambungan Supabase di menu Pengaturan, lalu coba lagi.</div>';
+      msg.innerHTML = '<div class="form-error">Gagal mengirim naskah. Periksa sambungan Supabase, lalu coba lagi.</div>';
     }
   });
 }
@@ -589,57 +587,6 @@ function renderAbout() {
     '<div class="anti-fraud" style="margin-top:20px"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. Jika ada yang menghubungi dan mengatasnamakan SB_Media dari alamat lain, itu bukan dari kami.</div>';
 }
 
-/* ---------- Halaman: Pengaturan (Sambungkan Supabase) ---------- */
-function renderSettings() {
-  setActiveNav('settings');
-  const c = getConfig();
-  appEl.innerHTML =
-    '<div class="page-head"><h1>Pengaturan — Sambungkan Supabase</h1><p>Website ini menyimpan data novel di Supabase. Tanpa sambungan, website berjalan dalam Mode Demo.</p></div>' +
-    '<div class="settings-card">' +
-    '<p>Status saat ini: <span class="status-pill ' + (isLive() ? 'status-live' : 'status-demo') + '">' + (isLive() ? 'Terhubung ke Supabase' : 'Mode Demo') + '</span></p>' +
-    '<div class="warn-box"><strong>Penting:</strong> yang dimasukkan di sini hanya <strong>anon key</strong> (kunci publik). <strong>Jangan pernah</strong> memasukkan <strong>service_role key</strong> — kunci itu setara akses penuh ke database dan tidak boleh ada di website.</div>' +
-    '<form id="sbForm"><div class="form-row"><label for="sbUrl">Supabase Project URL</label><input id="sbUrl" type="url" placeholder="https://xyzcompany.supabase.co" value="' + esc(c.url) + '"></div>' +
-    '<div class="form-row"><label for="sbKey">Supabase Anon Key</label><input id="sbKey" type="text" autocomplete="off" placeholder="eyJhbGciOiJIUzI1NiIs…" value="' + esc(c.anonKey) + '"></div>' +
-    '<p id="sbMsg"></p>' +
-    '<button class="btn btn-primary" type="submit">Simpan &amp; Sambungkan</button> ' +
-    '<button class="btn btn-outline" type="button" id="sbClear">Putuskan (Kembali ke Mode Demo)</button> ' +
-    '<button class="btn btn-outline" type="button" id="sbTest">Uji Sambungan</button></form>' +
-    '<h3 style="margin-top:28px">Langkah-langkah</h3><ol>' +
-    '<li>Jalankan <code>supabase.sql</code> di Supabase &gt; SQL Editor.</li>' +
-    '<li>Salin <strong>Project URL</strong> dan <strong>anon key</strong> dari Settings &gt; API.</li>' +
-    '<li>Tempel di atas, klik Simpan, lalu muat ulang halaman.</li></ol></div>';
-
-  $('#sbForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const url = $('#sbUrl').value.trim();
-    const key = $('#sbKey').value.trim();
-    if (!url || !key) { $('#sbMsg').textContent = 'URL dan anon key wajib diisi.'; return; }
-    saveLocal(LS_CONFIG_KEY, { url, anonKey: key });
-    sbClient = null; NOVELS_CACHE = [];
-    updateModeBanner();
-    $('#sbMsg').textContent = 'Tersimpan. Memuat ulang…';
-    setTimeout(() => location.hash = '#/', 600);
-  });
-  $('#sbClear').addEventListener('click', () => {
-    try { localStorage.removeItem(LS_CONFIG_KEY); } catch (e) { /* abaikan */ }
-    sbClient = null; NOVELS_CACHE = [];
-    updateModeBanner();
-    renderSettings();
-  });
-  $('#sbTest').addEventListener('click', async () => {
-    const msg = $('#sbMsg');
-    const url = $('#sbUrl').value.trim();
-    const key = $('#sbKey').value.trim();
-    if (!url || !key || !window.supabase) { msg.textContent = 'Isi URL dan anon key dulu.'; return; }
-    msg.textContent = 'Menguji…';
-    try {
-      const test = window.supabase.createClient(url, key);
-      const { error } = await test.from('novels').select('id').limit(1);
-      msg.textContent = error ? 'Gagal: ' + error.message : 'Berhasil terhubung ke Supabase.';
-    } catch (err) { msg.textContent = 'Gagal: ' + err.message; }
-  });
-}
-
 /* ---------- Router ---------- */
 function route() {
   const hash = location.hash || '#/';
@@ -651,7 +598,6 @@ function route() {
   if (page === 'baca' && parts[1] && parts[2]) return renderReader(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tulis') return renderWrite();
   if (page === 'tentang') return renderAbout();
-  if (page === 'pengaturan') return renderSettings();
   appEl.innerHTML = '<p class="empty">Halaman tidak ditemukan. <a href="#/">Kembali ke Beranda</a></p>';
 }
 

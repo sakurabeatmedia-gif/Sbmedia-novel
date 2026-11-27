@@ -41,9 +41,9 @@ CDN dan fetch bisa diblokir browser pada protokol file.
    `supabase.sql`, tempel, dan klik **Run**.
 3. Buka **Settings > API**, salin **Project URL** dan **anon public key**.
 4. Masukkan keduanya dengan salah satu cara berikut:
-   - **Lewat website:** buka menu **Pengaturan** di website, tempel URL
-     dan anon key, klik **Simpan**. Tersimpan di localStorage browser.
-   - **Lewat file:** isi `url` dan `anonKey` di `config.js`.
+   - Isi `url` dan `anonKey` di `config.js` (satu-satunya tempat:
+     tidak ada halaman pengaturan di dalam website, supaya
+     pengunjung tidak bisa melihat atau mengubah sambungan).
 5. Muat ulang halaman. Label "Mode Demo" akan hilang dan data
    sungguhan dari Supabase yang tampil.
 
