@@ -1244,6 +1244,66 @@ async function renderEditChapter(novelId, chapterId) {
   });
 }
 
+/* ---------- Halaman: Akun Saya ----------
+   Pola yang terlihat di Wattpad/Webnovel/NovelToon/Fizzo: menu
+   akun lengkap hanya ada setelah masuk. Isinya di sini:
+   Profil + statistik penulis, Novel Saya (dengan Tambah Bab
+   dan Edit per novel), Pustaka, Pengaturan (mode malam/terang),
+   dan Keluar. ---------- */
+async function renderAccount() {
+  setActiveNav('account');
+  const session = getSession();
+  if (!session) {
+    try { sessionStorage.setItem('sbmedia_after_login', '#/akun'); } catch (e) { /* abaikan */ }
+    location.hash = '#/masuk';
+    return;
+  }
+  const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
+  NOVELS_CACHE = novels;
+  const mine = novels.filter(n => n.author_id && String(n.author_id) === String(session.author_id));
+  const totalBab = mine.reduce((s, n) => s + ((n.chapters || []).length), 0);
+  const totalBaca = mine.reduce((s, n) => s + (n.reads || 0), 0);
+  const totalUlasan = mine.reduce((s, n) => s + ((n.reviews || []).length), 0);
+  const libCount = getLibraryIds().length;
+  const initial = (session.display_name || session.username || 'N').trim().charAt(0).toUpperCase();
+  appEl.innerHTML =
+    '<div class="page-head"><h1>Akun Saya</h1><p>Kelola profil, novel, dan pengaturanmu.</p></div>' +
+    '<div class="account-head">' +
+    '<div class="account-avatar" aria-hidden="true">' + esc(initial) + '</div>' +
+    '<div><h2>' + esc(session.display_name || session.username) + '</h2>' +
+    '<p class="account-username">@' + esc(session.username) + ' · Penulis Nara Novel</p></div></div>' +
+    '<div class="account-stats">' +
+    '<div><b>' + mine.length + '</b><span>Novel</span></div>' +
+    '<div><b>' + totalBab + '</b><span>Bab</span></div>' +
+    '<div><b>' + fmtNum(totalBaca) + '</b><span>Dibaca</span></div>' +
+    '<div><b>' + totalUlasan + '</b><span>Ulasan</span></div>' +
+    '</div>' +
+    '<section class="account-section"><h2 class="section-title">Novel Saya</h2>' +
+    (mine.length ? mine.map(n =>
+      '<div class="account-novel">' + coverHtml(n) +
+      '<div class="account-novel-info"><b>' + esc(n.title) + '</b>' +
+      '<span>' + esc(n.genre) + ' · ' + esc(n.status) + '</span>' +
+      '<span>' + (n.chapters ? n.chapters.length : 0) + ' bab · ' + fmtNum(n.reads) + ' dibaca</span></div>' +
+      '<div class="account-novel-actions">' +
+      '<a class="btn btn-outline btn-small" href="#/novel/' + esc(n.id) + '">Lihat</a>' +
+      '<a class="btn btn-outline btn-small" href="#/tambah-bab/' + esc(n.id) + '">' + icon('pen', 14) + ' Tambah Bab</a>' +
+      '<a class="btn btn-outline btn-small" href="#/edit-novel/' + esc(n.id) + '">Edit</a>' +
+      '</div></div>'
+    ).join('') : '<p class="empty">Kamu belum menulis novel. <a href="#/tulis">Tulis novel pertamamu</a>.</p>') +
+    '<p style="margin-top:14px"><a class="btn btn-primary" href="#/tulis">' + icon('pen', 16) + ' Tulis Novel Baru</a></p></section>' +
+    '<section class="account-section"><h2 class="section-title">Pustaka</h2>' +
+    '<p>' + libCount + ' novel tersimpan di Pustakamu.</p>' +
+    '<p><a class="btn btn-outline" href="#/pustaka">' + icon('bookmark', 16) + ' Buka Pustaka</a></p></section>' +
+    '<section class="account-section"><h2 class="section-title">Pengaturan</h2>' +
+    '<div class="setting-row"><div><b>Tampilan</b><p class="hint">Mode malam membuat latar situs gelap, enak dibaca di malam hari. Pilihanmu tersimpan di perangkat ini.</p></div>' +
+    '<button class="btn btn-outline" type="button" data-theme-toggle></button></div>' +
+    '<div class="setting-row"><div><b>Tentang Nara Novel</b><p class="hint">Platform baca dan tulis novel terbitan SB_Media. Novel yang tayang otomatis ikut Undian Penulis setiap 3 bulan.</p></div>' +
+    '<a class="btn btn-outline" href="#/tentang">Buka</a></div></section>' +
+    '<section class="account-section"><button class="btn btn-outline" type="button" id="accountLogout">Keluar</button></section>';
+  const lb = document.getElementById('accountLogout');
+  if (lb) lb.addEventListener('click', logout);
+}
+
 /* ---------- Router ---------- */
 function route() {
   const rawHash = location.hash || '#/';
@@ -1268,6 +1328,7 @@ function route() {
   if (page === 'edit-bab' && parts[1] && parts[2]) return renderEditChapter(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tentang') return renderAbout();
   if (page === 'masuk') return renderLogin();
+  if (page === 'akun') return renderAccount();
   if (page === 'daftar') return renderRegister();
   appEl.innerHTML = '<p class="empty">Halaman tidak ditemukan. <a href="#/">Kembali ke Beranda</a></p>';
 }

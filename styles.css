@@ -721,3 +721,34 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 [data-theme="dark"] .stars .star-off { color: #4b5563; }
 [data-theme="dark"] .cover { color: #fff; }
 [data-theme="dark"] .bottom-nav a.active { background: rgba(224, 33, 138, .16); }
+
+/* ---------- Halaman Akun Saya ---------- */
+.account-head { display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.account-avatar { width: 64px; height: 64px; flex: none; border-radius: 50%; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 800; }
+.account-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.account-username { margin: 0; color: var(--muted); }
+.account-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.account-stats > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 12px; text-align: center; }
+.account-stats b { display: block; font-size: 1.4rem; }
+.account-stats span { color: var(--muted); font-size: .9rem; }
+.account-section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.account-section .section-title { margin-top: 0; }
+.account-novel { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.account-novel:last-child { border-bottom: none; }
+.account-novel .cover { width: 56px; flex: none; }
+.account-novel .cover .cover-img, .account-novel .cover { height: 76px; }
+.account-novel .cover .cover-genre, .account-novel .cover .cover-title { display: none; }
+.account-novel-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.account-novel-info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-novel-info span { color: var(--muted); font-size: .9rem; }
+.account-novel-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.setting-row:last-child { border-bottom: none; }
+.setting-row b { display: block; margin-bottom: 2px; }
+.setting-row .hint { margin: 0; }
+@media (max-width: 768px) {
+  .account-stats { grid-template-columns: repeat(2, 1fr); }
+  .account-novel { flex-wrap: wrap; }
+  .account-novel-actions { width: 100%; justify-content: flex-start; }
+  .setting-row { flex-direction: column; align-items: flex-start; }
+}
