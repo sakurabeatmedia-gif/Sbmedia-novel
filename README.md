@@ -20,6 +20,7 @@ mengirim naskah gratis.
 | `worker.js` | Cloudflare Worker: API perantara ke Supabase |
 | `wrangler.toml` | Konfigurasi deploy Worker |
 | `supabase.sql` | Skema tabel + RLS, dijalankan di Supabase SQL Editor |
+| `assets/banners/` | 3 gambar banner event JPG asli (undian, festival-menulis, novel-populer) untuk carousel Beranda |
 | `README.md` | Dokumen ini |
 
 ## Arsitektur: tidak ada kunci di kode website
@@ -172,20 +173,33 @@ ke Mode Demo.**
 
 ## Undian Penulis SB_Media
 
-- Diadakan **setiap 3 bulan sekali**, total hadiah **jutaan rupiah**.
-- Syarat: novel harus tampil di website (lolos kurasi). Makin banyak
-  dibaca dan diulas, makin besar peluang menang.
-- Pemenang diumumkan di website ini dan lewat pengumuman resmi
-  SB_Media. Hitung mundur di Beranda dan halaman Tentang dihitung
-  otomatis ke akhir kuartal berjalan (31 Mar / 30 Jun / 30 Sep /
-  31 Des) — tidak ada tanggal yang di-hardcode.
+Undian Penulis — Setiap 3 bulan. Total hadiah jutaan rupiah. Novel yang
+tayang otomatis ikut undian. Pemenang diumumkan di website ini.
+
+- Novel tayang di website.
+- Makin banyak dibaca dan diulas, makin besar peluang.
+- Pemenang diumumkan di website ini.
+
+Hitung mundur di Beranda dihitung otomatis ke akhir kuartal berjalan
+(31 Mar / 30 Jun / 30 Sep / 31 Des) — tidak ada tanggal yang di-hardcode.
+
+## Event
+
+Beranda memakai carousel banner gambar JPG asli (3 slide bertumpuk,
+bergeser sendiri setiap 5 detik, dots + panah + swipe) dan section
+Event dengan 3 kartu: Undian Penulis, Festival Menulis (lomba menulis
+novel bertema festival — karya terbaik tampil di Beranda), dan Novel
+Terpopuler Bulan Ini (peringkat dari jumlah pembaca dan ulasan).
 
 ## Catatan
 
 - Sampul novel dibuat dengan gradasi + pola CSS (tanpa gambar
-  eksternal), jadi situs tetap ringan dan cepat.
+  eksternal), jadi situs tetap ringan dan cepat. Banner event memakai
+  gambar JPG asli di `assets/banners/` (masing-masing di bawah 500 KB).
 - Tidak ada font eksternal berbayar atau API key pihak ketiga.
 - Desktop dan ponsel sengaja dibedakan: desktop lebar maks 1200px,
-  grid 4 kolom, hero dua kolom; ponsel 1 kolom, bottom nav, kartu
-  horizontal.
+  carousel 21:9, grid 4 kolom, grid event 3 kolom; ponsel 1 kolom,
+  carousel 16:10, bottom nav, kartu horizontal.
+- Semua ikon UI memakai SVG inline — tidak ada emoji di navigasi
+  atau UI utama.
 - Tidak ada halaman Pengaturan di dalam website.

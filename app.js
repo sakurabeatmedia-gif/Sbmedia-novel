@@ -31,12 +31,36 @@ function esc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+/* ---------- Ikon SVG (garis tipis, modern) ----------
+   Semua ikon UI memakai SVG inline — tidak ada emoji dan
+   tidak ada karakter simbol unicode di navigasi/UI. ---------- */
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  pen: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  trophy: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.5 2 4 4 4"/><path d="M17 6h3a1 1 0 0 1 1 1c0 2.5-2 4-4 4"/>',
+  alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>'
+};
+function icon(name, size) {
+  const sz = size || 20;
+  const isStar = name === 'star';
+  return '<svg class="ic ic-' + name + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="' + (isStar ? 'currentColor' : 'none') + '" stroke="' + (isStar ? 'none' : 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+}
 function stars(rating) {
   let out = '';
   for (let i = 1; i <= 5; i++) {
     out += i <= Math.round(rating)
-      ? '<span aria-hidden="true">&#9733;</span>'
-      : '<span class="off" aria-hidden="true">&#9733;</span>';
+      ? '<span class="star-on">' + icon('star', 14) + '</span>'
+      : '<span class="star-off">' + icon('star', 14) + '</span>';
   }
   return '<span class="stars" role="img" aria-label="Rating ' + rating + ' dari 5">' + out + '</span>';
 }
@@ -121,18 +145,111 @@ function tickCountdowns() {
 }
 setInterval(tickCountdowns, 1000);
 
-/* ---------- Teks undian (dipakai di Beranda, Tulis, Tentang) ---------- */
+/* ---------- Undian: teks singkat dan profesional ----------
+   Satu versi pendek, dipakai di semua tempat. ---------- */
 function lotteryTermsHtml() {
   return '<ul class="lottery-terms">' +
-    '<li>Novel harus tampil di website — artinya sudah lolos kurasi SB_Media.</li>' +
-    '<li>Makin banyak dibaca dan diulas, makin besar peluangmu menang.</li>' +
-    '<li>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media.</li>' +
+    '<li>Novel tayang di website.</li>' +
+    '<li>Makin banyak dibaca dan diulas, makin besar peluang.</li>' +
+    '<li>Pemenang diumumkan di website ini.</li>' +
     '</ul>';
 }
-function lotteryBannerHtml() {
-  return '<div class="lottery-banner"><div class="lb-text"><b>&#127942; Undian Penulis SB_Media — setiap 3 bulan sekali, total hadiah jutaan rupiah.</b>' +
-    '<p>Novelmu tampil di website, dibaca banyak orang, dan berkesempatan menang. Tanpa biaya apa pun.</p></div>' +
+function lotterySectionHtml() {
+  return '<section class="lottery-section"><div class="lottery-text">' +
+    '<h2>Undian Penulis</h2>' +
+    '<p>Undian Penulis — Setiap 3 bulan. Total hadiah jutaan rupiah. Novel yang tayang otomatis ikut undian. Pemenang diumumkan di website ini.</p>' +
+    lotteryTermsHtml() + '</div>' +
+    '<div class="lottery-side">' + countdownHtml() +
+    '<a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></div></section>';
+}
+function lotteryCardHtml() {
+  return '<div class="lottery-card"><div><b>Undian Penulis — setiap 3 bulan, total hadiah jutaan rupiah.</b>' +
+    '<p>Novel yang tayang otomatis ikut undian. Pemenang diumumkan di website ini.</p></div>' +
     countdownHtml() + '</div>';
+}
+
+/* ---------- Carousel banner event (gambar JPG asli) ----------
+   3 slide BERTUMPUK (absolute), bergeser sendiri setiap
+   5 detik (fade + geser), dots + panah + swipe sentuh. ---------- */
+const CAROUSEL_SLIDES = [
+  { img: 'assets/banners/undian.jpg', alt: 'Undian Penulis SB_Media — gadis anime berkostum festival memegang tiket undian emas',
+    kicker: 'Undian Penulis', title: 'Menulis Bisa Menang Jutaan Rupiah',
+    text: 'Undian Penulis — setiap 3 bulan. Total hadiah jutaan rupiah. Novel yang tayang otomatis ikut undian.',
+    cta: 'Tulis Novelmu', href: '#/tulis', countdown: true },
+  { img: 'assets/banners/festival-menulis.jpg', alt: 'Festival Menulis SB_Media — gadis anime menulis novel di festival musim panas',
+    kicker: 'Festival Menulis', title: 'Lomba Menulis Novel Bertema Festival',
+    text: 'Tulis novel bertema festival musim panas. Karya terbaik tampil di Beranda dan dibaca ribuan pembaca.',
+    cta: 'Ikut Festival Menulis', href: '#/tulis' },
+  { img: 'assets/banners/novel-populer.jpg', alt: 'Novel Terpopuler Bulan Ini — gadis anime membaca buku di festival malam',
+    kicker: 'Novel Terpopuler', title: 'Cerita yang Paling Banyak Dibaca Bulan Ini',
+    text: 'Peringkat novel paling banyak dibaca dan diulas pembaca. Temukan bacaan favoritmu berikutnya.',
+    cta: 'Lihat Novel Terpopuler', href: '#/jelajahi' }
+];
+let carouselTimer = null;
+function carouselHtml() {
+  const slides = CAROUSEL_SLIDES.map((sl, i) =>
+    '<div class="carousel-slide' + (i === 0 ? ' active' : '') + '" data-slide="' + i + '" aria-hidden="' + (i !== 0) + '">' +
+    '<img src="' + sl.img + '" alt="' + esc(sl.alt) + '" loading="' + (i === 0 ? 'eager' : 'lazy') + '">' +
+    '<div class="carousel-overlay"></div>' +
+    '<div class="carousel-caption"><span class="carousel-kicker">' + esc(sl.kicker) + '</span>' +
+    '<h2>' + esc(sl.title) + '</h2><p>' + esc(sl.text) + '</p>' +
+    (sl.countdown ? '<div class="carousel-countdown">' + countdownHtml() + '</div>' : '') +
+    '<a class="btn btn-primary" href="' + sl.href + '">' + esc(sl.cta) + '</a></div></div>'
+  ).join('');
+  const dots = CAROUSEL_SLIDES.map((sl, i) =>
+    '<button type="button" class="carousel-dot' + (i === 0 ? ' active' : '') + '" data-dot="' + i + '" aria-label="Banner ' + (i + 1) + ': ' + esc(sl.kicker) + '"></button>'
+  ).join('');
+  return '<section class="carousel" id="eventCarousel" aria-label="Event SB_Media">' + slides +
+    '<button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Banner sebelumnya">' + icon('chevL', 26) + '</button>' +
+    '<button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="Banner berikutnya">' + icon('chevR', 26) + '</button>' +
+    '<div class="carousel-dots">' + dots + '</div></section>';
+}
+function initCarousel() {
+  const car = document.getElementById('eventCarousel');
+  if (!car) return;
+  if (carouselTimer) { clearInterval(carouselTimer); carouselTimer = null; }
+  const slides = Array.from(car.querySelectorAll('.carousel-slide'));
+  const dots = Array.from(car.querySelectorAll('.carousel-dot'));
+  let current = 0;
+  function goTo(i) {
+    current = (i + slides.length) % slides.length;
+    slides.forEach((sl, k) => { sl.classList.toggle('active', k === current); sl.setAttribute('aria-hidden', k !== current); });
+    dots.forEach((d, k) => d.classList.toggle('active', k === current));
+  }
+  function restart() {
+    if (carouselTimer) clearInterval(carouselTimer);
+    carouselTimer = setInterval(() => goTo(current + 1), 5000);
+  }
+  const prev = document.getElementById('carouselPrev');
+  const next = document.getElementById('carouselNext');
+  if (prev) prev.addEventListener('click', () => { goTo(current - 1); restart(); });
+  if (next) next.addEventListener('click', () => { goTo(current + 1); restart(); });
+  dots.forEach(d => d.addEventListener('click', () => { goTo(parseInt(d.getAttribute('data-dot'), 10)); restart(); }));
+  car.addEventListener('mouseenter', () => { if (carouselTimer) clearInterval(carouselTimer); carouselTimer = null; });
+  car.addEventListener('mouseleave', restart);
+  let touchX = null;
+  car.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  car.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 40) { goTo(current + (dx < 0 ? 1 : -1)); restart(); }
+    touchX = null;
+  }, { passive: true });
+  restart();
+}
+
+/* ---------- Kartu Event (Beranda) ---------- */
+function eventCardsHtml() {
+  const events = [
+    { img: 'assets/banners/undian.jpg', alt: 'Undian Penulis', title: 'Undian Penulis', text: 'Setiap 3 bulan, total hadiah jutaan rupiah. Novel yang tayang otomatis ikut undian.', cta: 'Lihat Syarat Undian', href: '#/tentang' },
+    { img: 'assets/banners/festival-menulis.jpg', alt: 'Festival Menulis', title: 'Festival Menulis', text: 'Lomba menulis novel bertema festival. Karya terbaik tampil di Beranda.', cta: 'Ikut Festival Menulis', href: '#/tulis' },
+    { img: 'assets/banners/novel-populer.jpg', alt: 'Novel Terpopuler Bulan Ini', title: 'Novel Terpopuler Bulan Ini', text: 'Peringkat novel paling banyak dibaca dan diulas pembaca bulan ini.', cta: 'Lihat Peringkat', href: '#/jelajahi' }
+  ];
+  return '<div class="event-grid">' + events.map(ev =>
+    '<article class="event-card"><a href="' + ev.href + '"><img src="' + ev.img + '" alt="' + esc(ev.alt) + '" loading="lazy">' +
+    '<div class="event-body"><h3>' + esc(ev.title) + '</h3><p>' + esc(ev.text) + '</p>' +
+    '<span class="event-link">' + esc(ev.cta) + ' &rarr;</span></div></a></article>'
+  ).join('') + '</div>';
 }
 
 /* ============================================================
@@ -458,7 +575,7 @@ function novelCard(n) {
     '<span class="badge ' + (n.status === 'Tamat' ? 'badge-done' : n.status === 'Menunggu Kurasi' ? 'badge-pending' : 'badge-ongoing') + '">' + esc(n.status) + '</span>' +
     '<span class="badge badge-genre ' + genreClass(n.genre) + '">' + esc(n.genre) + '</span>' +
     '<span>' + stars(rating) + ' ' + (rating ? rating.toFixed(1) : '-') + '</span>' +
-    '<span>&#128065; ' + fmtNum(n.reads) + ' dibaca</span>' +
+    '<span class="meta-reads">' + icon('eye', 15) + ' ' + fmtNum(n.reads) + ' dibaca</span>' +
     '<span>' + (n.chapters ? n.chapters.length : 0) + ' bab</span>' +
     '</div></div></article>';
 }
@@ -494,10 +611,10 @@ function renderAuthArea() {
 function updateModeBanner() {
   if (isApiMode() && apiError) {
     modeBanner.className = 'mode-banner error';
-    modeBanner.innerHTML = '&#9888; Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Worker, lalu muat ulang halaman.';
+    modeBanner.innerHTML = icon('alert', 16) + ' Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Worker, lalu muat ulang halaman.';
   } else if (isApiMode()) {
     modeBanner.className = 'mode-banner live';
-    modeBanner.innerHTML = '&#10003; Terhubung ke API SB_Media — menampilkan data sungguhan.';
+    modeBanner.innerHTML = icon('check', 16) + ' Terhubung ke API SB_Media — menampilkan data sungguhan.';
   } else {
     modeBanner.className = 'mode-banner';
     modeBanner.innerHTML = 'Mode Demo — menampilkan novel contoh. Sambungkan API Worker untuk data sungguhan (lihat README).';
@@ -532,21 +649,7 @@ async function renderHome() {
   const totalReviews = novels.reduce((a, n) => a + ((n.reviews || []).length), 0);
   const totalAuthors = new Set(novels.map(n => n.author)).size;
   appEl.innerHTML =
-    lotteryBannerHtml() +
-    '<section class="hero"><div>' +
-    '<span class="hero-kicker">Baca &amp; Tulis Novel — Gratis</span>' +
-    '<h1>Baca novel, <em>tulis novelmu</em> — semua gratis.</h1>' +
-    '<p>SB_Media membuka pintu bagi penulis baru. Baca karya-karya pilihan, beri ulasanmu, dan kirim naskahmu sendiri. <strong>Jika beruntung, novel Anda akan diadaptasi.</strong></p>' +
-    '<div class="hero-actions">' +
-    '<a class="btn btn-primary" href="#/jelajahi">Mulai Membaca</a>' +
-    '<a class="btn btn-ghost" href="#/tulis">Tulis Novel</a></div></div>' +
-    '<aside class="hero-side"><h2>Bagaimana cara kerjanya?</h2><ol>' +
-    '<li><strong>Daftar</strong> akun penulis, lalu kirim naskahmu lewat formulir <strong>Tulis Novel</strong>.</li>' +
-    '<li>Tim SB_Media memeriksa naskahmu. Naskah yang lolos akan tampil di website.</li>' +
-    '<li>Naskah terpilih dibaca pengunjung lain dan mendapat ulasan serta rating.</li>' +
-    '<li>Jika beruntung, novelmu akan diadaptasi oleh SB_Media — plus kesempatan menang <strong>Undian Penulis</strong> setiap 3 bulan.</li>' +
-    '</ol><p class="hero-note">Kontak resmi SB_Media hanya melalui sakurabeatmedia@gmail.com.</p></aside>' +
-    '</section>' +
+    carouselHtml() +
     apiErrorBox() +
     '<div class="home-stats">' +
     '<div class="stat-card"><b>' + fmtNum(novels.length) + '</b><span>Novel Tayang</span></div>' +
@@ -554,6 +657,9 @@ async function renderHome() {
     '<div class="stat-card"><b>' + fmtNum(totalReads) + '</b><span>Kali Dibaca</span></div>' +
     '<div class="stat-card"><b>' + fmtNum(totalReviews) + '</b><span>Ulasan Pembaca</span></div>' +
     '</div>' +
+    '<h2 class="section-title">Event SB_Media</h2>' +
+    '<p class="section-sub">Tiga event yang sedang berjalan — undian, lomba menulis, dan peringkat novel terpopuler.</p>' +
+    eventCardsHtml() +
     '<h2 class="section-title">Paling Banyak Dibaca</h2>' +
     (popular.length ? '<div class="novel-grid">' + popular.map(novelCard).join('') + '</div>' : '<p class="empty">Belum ada novel yang tampil.</p>') +
     '<h2 class="section-title">Terbaru</h2>' +
@@ -563,17 +669,13 @@ async function renderHome() {
     '<h2 class="section-title">Kenapa Menulis di Sini?</h2>' +
     '<p class="section-sub">Bukan sekadar tempat menyimpan naskah — SB_Media memberi jalan bagi penulis baru untuk dibaca dan dikenal.</p>' +
     '<div class="why-grid">' +
-    '<div class="why-card"><div class="why-icon">&#128214;</div><h3>Gratis, Tanpa Biaya</h3><p>Membaca dan mengirim naskah tidak dipungut biaya apa pun. Tidak ada pembayaran tersembunyi.</p></div>' +
-    '<div class="why-card"><div class="why-icon">&#10024;</div><h3>Kesempatan Diadaptasi</h3><p>Naskah terpilih berkesempatan diadaptasi oleh SB_Media. Jika beruntung, novel Anda akan diadaptasi.</p></div>' +
-    '<div class="why-card"><div class="why-icon">&#127942;</div><h3>Undian Tiap 3 Bulan</h3><p>Undian Penulis SB_Media setiap 3 bulan sekali, total hadiah jutaan rupiah untuk penulis yang novelnya tayang.</p></div>' +
-    '<div class="why-card"><div class="why-icon">&#128172;</div><h3>Dibaca &amp; Diulas</h3><p>Pembaca memberi rating dan ulasan jujur — sinyal nyata naskah mana yang paling disukai.</p></div>' +
+    '<div class="why-card"><div class="why-icon">' + icon('book', 28) + '</div><h3>Gratis, Tanpa Biaya</h3><p>Membaca dan mengirim naskah tidak dipungut biaya apa pun. Tidak ada pembayaran tersembunyi.</p></div>' +
+    '<div class="why-card"><div class="why-icon">' + icon('spark', 28) + '</div><h3>Kesempatan Diadaptasi</h3><p>Naskah terpilih berkesempatan diadaptasi oleh SB_Media. Jika beruntung, novel Anda akan diadaptasi.</p></div>' +
+    '<div class="why-card"><div class="why-icon">' + icon('trophy', 28) + '</div><h3>Undian Tiap 3 Bulan</h3><p>Undian Penulis SB_Media setiap 3 bulan sekali, total hadiah jutaan rupiah untuk penulis yang novelnya tayang.</p></div>' +
+    '<div class="why-card"><div class="why-icon">' + icon('chat', 28) + '</div><h3>Dibaca &amp; Diulas</h3><p>Pembaca memberi rating dan ulasan jujur — sinyal nyata naskah mana yang paling disukai.</p></div>' +
     '</div>' +
-    '<section class="lottery-section"><h2>&#127942; Undian Penulis SB_Media</h2>' +
-    '<p>Setiap 3 bulan sekali, SB_Media mengundi penulis yang novelnya tampil di website ini. Total hadiah jutaan rupiah. Tidak ada biaya pendaftaran — cukup menulis dan dibaca.</p>' +
-    lotteryTermsHtml() +
-    '<p>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media. Waspada penipuan: pengumuman resmi hanya dari sakurabeatmedia@gmail.com.</p>' +
-    countdownHtml() +
-    '<br><a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></section>';
+    lotterySectionHtml();
+  initCarousel();
 }
 
 /* ---------- Halaman: Jelajahi ---------- */
@@ -730,11 +832,9 @@ function renderWrite() {
   }
   appEl.innerHTML =
     '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
-    '<div class="lucky-box"><b>&#10024; Jika beruntung, novel Anda akan diadaptasi.</b>' +
+    '<div class="lucky-box"><b>Jika beruntung, novel Anda akan diadaptasi.</b>' +
     '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis terpilih dihubungi lewat pengumuman resmi SB_Media.</p></div>' +
-    '<div class="lottery-banner"><div class="lb-text"><b>&#127942; Undian Penulis SB_Media — setiap 3 bulan sekali, total hadiah jutaan rupiah.</b>' +
-    '<p>Novel yang lolos kurasi dan tampil di website otomatis berkesempatan menang. Makin banyak dibaca dan diulas, makin besar peluangmu.</p></div>' +
-    countdownHtml() + '</div>' +
+    lotteryCardHtml() +
     '<form class="form-card" id="writeForm" novalidate>' +
     '<div id="writeMsg"></div>' +
     '<div class="form-row"><label for="wTitle">Judul Novel <span class="req">*</span></label><input id="wTitle" required maxlength="120" placeholder="Contoh: Pedang Cahaya Arunika"></div>' +
@@ -744,7 +844,7 @@ function renderWrite() {
     '<div class="form-row"><label for="wChapterTitle">Judul Bab Pertama <span class="req">*</span></label><input id="wChapterTitle" required maxlength="120" placeholder="Contoh: Pedang di Reruntuhan"></div>' +
     '<div class="form-row"><label for="wChapter">Isi Bab Pertama <span class="req">*</span></label><textarea id="wChapter" required style="min-height:220px" placeholder="Tulis isi bab pertamamu di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint">Kirim bab pertama dulu — cukup untuk penilaian awal. Bab berikutnya bisa dikirim setelah naskahmu terpilih.</p></div>' +
     '<button class="btn btn-primary" type="submit">Kirim Naskah</button>' +
-    '<div class="anti-fraud"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui <strong>sakurabeatmedia@gmail.com</strong>. SB_Media tidak pernah meminta biaya apa pun dan tidak pernah menghubungi penulis dari alamat lain.</div>' +
+    '<div class="anti-fraud"><b>' + icon('alert', 16) + ' Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui <strong>sakurabeatmedia@gmail.com</strong>. SB_Media tidak pernah meminta biaya apa pun dan tidak pernah menghubungi penulis dari alamat lain.</div>' +
     '</form>';
 
   $('#writeForm').addEventListener('submit', async (e) => {
@@ -860,12 +960,7 @@ function renderAbout() {
   setActiveNav('about');
   appEl.innerHTML =
     '<div class="page-head"><h1>Tentang SB_Media Novel</h1><p>Tempat membaca novel pilihan dan mengirim naskah untuk penulis baru.</p></div>' +
-    '<section class="lottery-section" style="margin-top:0"><h2>&#127942; Undian Penulis SB_Media</h2>' +
-    '<p>Setiap 3 bulan sekali, SB_Media mengundi penulis yang novelnya tampil di website ini. Total hadiah jutaan rupiah.</p>' +
-    lotteryTermsHtml() +
-    '<p>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media. Waspada penipuan: pengumuman resmi hanya dari sakurabeatmedia@gmail.com.</p>' +
-    countdownHtml() +
-    '<br><a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></section>' +
+    lotterySectionHtml() +
     '<div class="about-grid" style="margin-top:20px">' +
     '<div class="about-card"><h2>Apa itu SB_Media Novel?</h2><p>SB_Media adalah penerbit dan rumah kreatif dari Batam. Selain menerbitkan buku belajar dan buku akademik di Google Play Books, SB_Media membuka pintu bagi penulis novel baru melalui website ini.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
     '<div class="about-card"><h2>Cara Kerja</h2><ol class="steps">' +
@@ -875,10 +970,12 @@ function renderAbout() {
     '<li><strong>Dibaca &amp; diulas.</strong> Pengunjung membaca naskahmu dan memberi rating serta ulasan. Jumlah pembaca dan ulasan menjadi sinyal naskah mana yang bagus.</li>' +
     '<li><strong>Jika beruntung, novel Anda akan diadaptasi.</strong> Penulis terpilih diumumkan lewat pengumuman resmi SB_Media.</li>' +
     '</ol></div>' +
-    '<div class="about-card"><h2>Untuk Penulis</h2><p>Kirim bab pertama dan sinopsis yang kuat — kamu tidak perlu menunggu novelmu selesai untuk mengirim. Pastikan naskahmu karya orisinalmu sendiri. Novel yang lolos kurasi otomatis berkesempatan menang Undian Penulis setiap 3 bulan: makin banyak dibaca dan diulas, makin besar peluangmu.</p></div>' +
+    '<div class="about-card"><h2>Untuk Penulis</h2><p>Kirim bab pertama dan sinopsis yang kuat — kamu tidak perlu menunggu novelmu selesai untuk mengirim. Pastikan naskahmu karya orisinalmu sendiri. Novel yang tayang otomatis ikut Undian Penulis setiap 3 bulan.</p></div>' +
+    '<div class="about-card"><h2>Festival Menulis</h2><p>Festival Menulis adalah lomba menulis novel bertema festival yang diadakan SB_Media. Kirim novel bertema festival musim panas — karya terbaik tampil di Beranda dan dibaca ribuan pembaca.</p><p><a href="#/tulis">Ikut Festival Menulis</a></p></div>' +
+    '<div class="about-card"><h2>Novel Terpopuler Bulan Ini</h2><p>Setiap bulan, SB_Media menyusun peringkat novel paling banyak dibaca dan diulas di website ini. Peringkat dihitung dari jumlah pembaca dan ulasan selama bulan berjalan.</p><p><a href="#/jelajahi">Lihat novel terpopuler</a></p></div>' +
     '<div class="about-card"><h2>Untuk Pembaca</h2><p>Baca novel gratis, beri rating bintang 1–5 dan ulasan jujurmu. Ulasanmu membantu penulis berkembang dan membantu SB_Media memilih naskah yang layak diadaptasi.</p></div>' +
     '</div>' +
-    '<div class="anti-fraud" style="margin-top:20px"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. Jika ada yang menghubungi dan mengatasnamakan SB_Media dari alamat lain, itu bukan dari kami.</div>';
+    '<div class="anti-fraud" style="margin-top:20px"><b>' + icon('alert', 16) + ' Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. Jika ada yang menghubungi dan mengatasnamakan SB_Media dari alamat lain, itu bukan dari kami.</div>';
 }
 
 /* ---------- Router ---------- */
