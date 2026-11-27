@@ -5,30 +5,52 @@
 --   1. Buka Supabase Dashboard > pilih project Anda.
 --   2. Buka SQL Editor > New query.
 --   3. Salin seluruh isi file ini, tempel, lalu klik Run.
---   4. Salin Project URL dan anon key dari Settings > API,
---      lalu masukkan di config.js atau di menu Pengaturan web.
+--   4. Deploy Cloudflare Worker (worker.js) dan atur secrets-nya
+--      (lihat README.md). TIDAK ADA kunci Supabase di kode
+--      website: frontend hanya bicara ke Worker, Worker yang
+--      memegang anon key sebagai secret.
 --
--- CATATAN:
---   - Semua tabel memakai Row Level Security (RLS).
---   - Pengunjung (anon) boleh MEMBACA novel/bab/ulasan yang
---     sudah berstatus 'approved' (disetujui / tayang).
+-- CATATAN ARSITEKTUR — KENAPA ANON KEY + RLS, BUKAN service_role:
+--   - Worker memanggil Supabase REST API memakai ANON KEY.
+--     Anon key tunduk pada Row Level Security (RLS), jadi
+--     Worker tidak bisa membaca/mengubah apa pun di luar
+--     policy di bawah ini.
+--   - service_role key MELEWATI RLS sepenuhnya. Jika kunci itu
+--     bocor atau dipakai Worker, siapa pun yang menguasai Worker
+--     bisa mengubah status naskah, menghapus data, dan membaca
+--     hash kata sandi tanpa batas. Karena itu service_role
+--     TIDAK PERNAH dipakai di sini, baik di website maupun di
+--     Worker. Kurasi (mengubah status pending -> approved)
+--     dilakukan manual oleh pemilik di Supabase Dashboard.
+--
+--   - Semua tabel memakai RLS.
+--   - Pengunjung (anon, lewat Worker) boleh MEMBACA novel/bab/
+--     ulasan yang sudah berstatus 'approved'.
 --   - Pengunjung boleh MENGIRIM novel/bab/ulasan baru, tapi
 --     status awalnya selalu 'pending' (menunggu kurasi).
---   - Hanya service_role (server / Edge Function) yang boleh
---     mengubah status menjadi 'approved' atau 'rejected'.
---     Inilah yang menjaga naskah tidak langsung tayang tanpa
---     diperiksa SB_Media.
---   - Kolom email penulis hanya dibaca pemilik naskah dan
---     service_role; jangan pernah menampilkan email penulis
---     ke pengunjung lain.
+--   - Tabel authors: anon boleh membaca data akun (untuk login)
+--     dan mendaftarkan akun baru. Hash kata sandi memang
+--     tersimpan di tabel ini, tapi kata sandi aslinya tidak
+--     pernah disimpan, dan RLS tidak mengizinkan anon mengubah
+--     atau menghapus akun.
+--   - Form Tulis Novel TIDAK LAGI meminta email penulis.
+--     Penulis diidentifikasi lewat akun login (tabel authors).
+--     Kolom author_email dihapus; kontak resmi SB_Media hanya
+--     lewat email sakurabeatmedia@gmail.com (lihat website).
 -- ============================================================
 
--- ---------- Tabel: profiles (penulis / pembaca) ----------
-create table if not exists public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
+-- ---------- Tabel: authors (akun penulis, auth sederhana MVP) ----------
+-- Auth ini SEDERHANA untuk MVP, bukan auth kelas produksi
+-- seperti Supabase Auth. Kata sandi tidak pernah disimpan dalam
+-- bentuk asli: yang disimpan hanya salt acak + hash
+-- SHA-256(salt + password). Hash dibuat di Worker (register)
+-- atau di browser (mode demo). Lihat README.md.
+create table if not exists public.authors (
+  id uuid primary key default gen_random_uuid(),
+  username text not null unique,
   display_name text not null,
-  email text,
-  bio text default '',
+  password_hash text not null,
+  salt text not null,
   created_at timestamptz not null default now()
 );
 
@@ -37,8 +59,7 @@ create table if not exists public.novels (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   author_name text not null,
-  author_email text not null,
-  author_id uuid references public.profiles (id) on delete set null,
+  author_id uuid references public.authors (id) on delete set null,
   genre text not null,
   synopsis text not null default '',
   status text not null default 'pending'
@@ -50,6 +71,12 @@ create table if not exists public.novels (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Migrasi dari skema lama (jika tabel sudah ada):
+-- tambah kolom author_id dan hapus kolom email penulis.
+alter table public.novels
+  add column if not exists author_id uuid references public.authors (id) on delete set null;
+alter table public.novels drop column if exists author_email;
 
 -- ---------- Tabel: chapters ----------
 create table if not exists public.chapters (
@@ -77,26 +104,29 @@ create table if not exists public.reviews (
 );
 
 -- ---------- Indeks ----------
+create index if not exists idx_authors_username on public.authors (username);
 create index if not exists idx_novels_status on public.novels (status, created_at desc);
 create index if not exists idx_novels_genre on public.novels (genre);
+create index if not exists idx_novels_author on public.novels (author_id);
 create index if not exists idx_chapters_novel on public.chapters (novel_id, chapter_number);
 create index if not exists idx_reviews_novel on public.reviews (novel_id, created_at desc);
 
 -- ---------- Aktifkan RLS ----------
-alter table public.profiles enable row level security;
+alter table public.authors enable row level security;
 alter table public.novels enable row level security;
 alter table public.chapters enable row level security;
 alter table public.reviews enable row level security;
 
--- ---------- Kebijakan: profiles ----------
--- Semua orang boleh membaca profil publik (nama + bio).
-create policy "profiles_read" on public.profiles
+-- ---------- Kebijakan: authors ----------
+-- Anon (lewat Worker) boleh membaca akun untuk login.
+create policy "authors_read" on public.authors
   for select using (true);
--- Pengguna login boleh membuat / mengubah profilnya sendiri.
-create policy "profiles_insert_own" on public.profiles
-  for insert with check (auth.uid() = id);
-create policy "profiles_update_own" on public.profiles
-  for update using (auth.uid() = id) with check (auth.uid() = id);
+-- Anon boleh mendaftarkan akun baru. Worker memeriksa dulu
+-- apakah username sudah dipakai sebelum insert.
+create policy "authors_insert" on public.authors
+  for insert with check (true);
+-- Tidak ada policy update/delete untuk anon: akun tidak bisa
+-- diubah atau dihapus lewat API publik.
 
 -- ---------- Kebijakan: novels ----------
 -- Siapa pun boleh membaca novel yang sudah disetujui.
@@ -105,9 +135,8 @@ create policy "novels_read_approved" on public.novels
 -- Siapa pun boleh mengirim novel baru; status dipaksa 'pending'.
 create policy "novels_insert" on public.novels
   for insert with check (status = 'pending');
--- Update / hapus hanya lewat service_role (tidak ada policy
--- untuk authenticated/anon, jadi hanya service_role yang bisa).
--- Perhatikan: service_role melewati RLS secara bawaan.
+-- Update / hapus hanya manual dari Dashboard pemilik (tidak ada
+-- policy untuk anon, jadi hanya pemilik yang bisa).
 
 -- ---------- Kebijakan: chapters ----------
 -- Siapa pun boleh membaca bab dari novel yang sudah disetujui.

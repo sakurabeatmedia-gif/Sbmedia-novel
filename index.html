@@ -3,11 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="SB_Media — baca dan tulis novel. Kirim naskahmu, jika beruntung novelmu akan diadaptasi.">
+  <meta name="description" content="SB_Media — baca dan tulis novel. Kirim naskahmu, jika beruntung novelmu akan diadaptasi. Undian penulis setiap 3 bulan, total hadiah jutaan rupiah.">
   <title>SB_Media — Baca &amp; Tulis Novel</title>
   <link rel="stylesheet" href="styles.css">
-  <!-- Supabase JS v2 (CDN). Jika offline, situs tetap jalan dalam Mode Demo. -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
 </head>
 <body>
@@ -23,12 +21,14 @@
         <a href="#/jelajahi" data-route="browse">Jelajahi</a>
         <a href="#/tulis" data-route="write">Tulis Novel</a>
         <a href="#/tentang" data-route="about">Tentang</a>
+        <a href="#/masuk" data-route="auth" id="navLogin">Masuk</a>
       </nav>
+      <span class="auth-area" id="authArea"></span>
       <a class="btn-write" href="#/tulis">+ Tulis Novel</a>
     </div>
   </header>
 
-  <!-- Banner status: Mode Demo atau Terhubung ke Supabase (diisi app.js) -->
+  <!-- Banner status: Mode Demo / Terhubung ke API / Error API (diisi app.js) -->
   <div class="mode-banner" id="modeBanner"></div>
 
   <main id="app" class="wrap" aria-live="polite">
@@ -39,9 +39,11 @@
     <div class="footer-inner">
       <div>
         <h3>SB_Media</h3>
+        <p class="footer-logo">SB<span>_Media</span> <em>Novel</em></p>
         <p>Penerbit buku dan rumah kreatif dari Batam. Menerbitkan buku
         belajar, novel, dan buku akademik di Google Play Books.</p>
-        <p>Email resmi: <a href="mailto:sakurabeatmedia@gmail.com">sakurabeatmedia@gmail.com</a></p>
+        <p>Semua novel di website ini bisa dibaca gratis. Penulis bisa
+        mengirim naskahnya — jika beruntung, novel Anda akan diadaptasi.</p>
       </div>
       <div>
         <h3>Jelajahi</h3>
@@ -49,14 +51,24 @@
           <li><a href="#/">Beranda</a></li>
           <li><a href="#/jelajahi">Jelajahi Novel</a></li>
           <li><a href="#/tulis">Tulis Novel</a></li>
+          <li><a href="#/daftar">Daftar Jadi Penulis</a></li>
           <li><a href="#/tentang">Tentang &amp; Cara Kerja</a></li>
         </ul>
       </div>
       <div>
-        <h3>Perhatian</h3>
-        <p>Kontak resmi SB_Media hanya melalui email
-        <strong>sakurabeatmedia@gmail.com</strong>. Waspada penipuan yang
-        mengatasnamakan SB_Media dari alamat lain.</p>
+        <h3>Undian Penulis</h3>
+        <p>Undian Penulis SB_Media diadakan setiap 3 bulan sekali, dengan
+        total hadiah jutaan rupiah bagi penulis yang novelnya tampil di
+        website. Makin banyak dibaca dan diulas, makin besar peluangmu.</p>
+        <p><a href="#/tentang">Lihat syarat undian &rarr;</a></p>
+      </div>
+      <div>
+        <h3>Kontak Resmi</h3>
+        <p>Email resmi: <a href="mailto:sakurabeatmedia@gmail.com">sakurabeatmedia@gmail.com</a></p>
+        <p><strong>Perhatian:</strong> kontak resmi SB_Media hanya melalui
+        email <strong>sakurabeatmedia@gmail.com</strong>. Waspada penipuan
+        yang mengatasnamakan SB_Media dari alamat lain. SB_Media tidak
+        pernah meminta biaya apa pun.</p>
       </div>
     </div>
     <div class="footer-bottom">&copy; 2026 SB_Media — Baca &amp; Tulis Novel. Membaca dan mengirim naskah gratis.</div>
@@ -67,6 +79,7 @@
     <a href="#/" data-route="home"><span class="bn-icon">&#8962;</span>Beranda</a>
     <a href="#/jelajahi" data-route="browse"><span class="bn-icon">&#128214;</span>Jelajahi</a>
     <a href="#/tulis" data-route="write"><span class="bn-icon">&#9998;</span>Tulis</a>
+    <a href="#/masuk" data-route="auth"><span class="bn-icon">&#128100;</span>Masuk</a>
     <a href="#/tentang" data-route="about"><span class="bn-icon">&#9432;</span>Tentang</a>
   </nav>
 

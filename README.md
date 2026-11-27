@@ -3,23 +3,66 @@
 Website untuk membaca dan menulis novel dari SB_Media. Pengunjung bisa
 membaca novel, memberi ulasan dan rating bintang, serta mengirim naskah
 novelnya sendiri. Jika beruntung, novel yang terpilih akan diadaptasi
-oleh SB_Media.
+oleh SB_Media. Ada juga **Undian Penulis SB_Media** setiap 3 bulan
+sekali, dengan total hadiah jutaan rupiah.
 
-**Situs ini tidak memakai sistem koin, pembayaran, atau pungutan apa pun.**
-Membaca dan mengirim naskah gratis.
+**Situs ini tidak memakai sistem koin atau royalti.** Membaca dan
+mengirim naskah gratis.
 
 ## Isi folder
 
 | File | Fungsi |
 | --- | --- |
-| `index.html` | Struktur halaman + pemuatan Supabase JS (CDN) |
+| `index.html` | Struktur halaman + navigasi (termasuk Masuk/Daftar) |
 | `styles.css` | Semua tampilan: desktop dan ponsel dibedakan |
-| `app.js` | Routing, data (Supabase / mode demo), semua halaman |
-| `config.js` | URL + anon key Supabase (kosong = mode demo) |
+| `app.js` | Routing, data (API Worker / mode demo), semua halaman |
+| `config.js` | HANYA alamat API Worker (kosong = mode demo). Tidak ada kunci apa pun. |
+| `worker.js` | Cloudflare Worker: API perantara ke Supabase |
+| `wrangler.toml` | Konfigurasi deploy Worker |
 | `supabase.sql` | Skema tabel + RLS, dijalankan di Supabase SQL Editor |
 | `README.md` | Dokumen ini |
 
-## Menjalankan secara lokal
+## Arsitektur: tidak ada kunci di kode website
+
+Frontend **tidak pernah** bicara langsung ke Supabase dan **tidak
+memegang kunci apa pun**:
+
+```
+Browser (app.js)  --->  Cloudflare Worker (worker.js)  --->  Supabase REST API
+   hanya fetch ke          memegang SUPABASE_URL dan          anon key + RLS
+   API_BASE + /api/...     SUPABASE_ANON_KEY sebagai
+                           secrets (env), bukan hardcode
+```
+
+- `config.js` hanya berisi `apiBase` (alamat Worker). Kosong berarti
+  Mode Demo.
+- Worker memvalidasi input, lalu memanggil Supabase REST API dengan
+  anon key dari `env`.
+- **JANGAN PERNAH memasukkan service_role key ke secrets Worker
+  sekalipun.** Worker sengaja memakai anon key + Row Level Security
+  (RLS): anon hanya boleh membaca data berstatus `approved` dan
+  mengirim data baru berstatus `pending`. Service_role melewati
+  semua RLS dan setara dengan akses penuh ke database.
+
+## Kejujuran soal login (auth MVP)
+
+Login di website ini adalah **auth sederhana untuk MVP, bukan auth
+kelas produksi seperti Supabase Auth**:
+
+- Akun tersimpan di tabel `authors` (username unik, nama tampilan,
+  `password_hash`, `salt`, `created_at`).
+- **Kata sandi tidak pernah disimpan dalam bentuk asli.** Yang
+  disimpan hanya salt acak per pengguna + hash SHA-256(salt +
+  password). Hash dibuat di Worker saat daftar, atau di browser
+  saat Mode Demo.
+- Token sesi yang dikembalikan saat login hanyalah string acak yang
+  disimpan di `localStorage` — **bukan JWT aman produksi** — dan
+  tidak diverifikasi server saat mengirim naskah. Pola ini cukup
+  untuk MVP penjaringan naskah, tapi jangan dipakai untuk data
+  sensitif atau pembayaran. Untuk kebutuhan produksi, ganti dengan
+  Supabase Auth atau JWT yang ditandatangani server.
+
+## Menjalankan secara lokal (Mode Demo)
 
 Tidak ada proses build. Cukup sajikan folder ini dengan server statis,
 misalnya:
@@ -30,73 +73,119 @@ python3 -m http.server 8000
 # lalu buka http://localhost:8000
 ```
 
-Jangan dibuka dengan `file://` langsung dari file explorer — Supabase
-CDN dan fetch bisa diblokir browser pada protokol file.
+Jangan dibuka dengan `file://` langsung dari file explorer — fetch ke
+API bisa diblokir browser pada protokol file.
 
-## Menghubungkan Supabase
+**Mode Demo:** jika `apiBase` di `config.js` masih kosong, website
+berjalan dengan 6 novel contoh (fantasi, romansa, misteri, horor,
+komedi, aksi), masing-masing 3 bab dan beberapa ulasan. Akun penulis
+yang dibuat dalam mode demo tersimpan di localStorage browser saja.
+
+## Menghubungkan Supabase + Worker (langkah demi langkah)
+
+### 1. Siapkan tabel di Supabase
 
 1. Buat project di [Supabase](https://supabase.com) (atau pakai project
    yang sudah ada — tidak perlu project baru, cukup tambah tabel).
 2. Buka **SQL Editor** di dashboard Supabase, salin seluruh isi
-   `supabase.sql`, tempel, dan klik **Run**.
-3. Buka **Settings > API**, salin **Project URL** dan **anon public key**.
-4. Masukkan keduanya dengan salah satu cara berikut:
-   - Isi `url` dan `anonKey` di `config.js` (satu-satunya tempat:
-     tidak ada halaman pengaturan di dalam website, supaya
-     pengunjung tidak bisa melihat atau mengubah sambungan).
-5. Muat ulang halaman. Label "Mode Demo" akan hilang dan data
-   sungguhan dari Supabase yang tampil.
+   `supabase.sql`, tempel, dan klik **Run**. File ini membuat tabel
+   `authors`, `novels`, `chapters`, `reviews`, plus RLS dan fungsi
+   `increment_novel_reads`. Jika tabel `novels` sudah ada dari skema
+   lama, SQL ini menambahkan kolom `author_id` dan menghapus kolom
+   `author_email` (form tulis tidak lagi meminta alamat kontak).
+3. Buka **Settings > API**, salin **Project URL** dan **anon public
+   key**. Keduanya HANYA dipakai sebagai secrets Worker di langkah
+   berikutnya — jangan ditempel di file website mana pun.
 
-**Keamanan:** yang dipakai hanya **anon key** (kunci publik, dibatasi
-RLS). Jangan pernah memasukkan **service_role key** ke website ini.
-Service_role hanya boleh dipakai di server (mis. Edge Function) untuk
-menyetujui atau menolak naskah.
+### 2. Deploy Cloudflare Worker
 
-**Mode Demo:** jika Supabase belum disambungkan, website berjalan
-dengan 6 novel contoh (fantasi, romansa, misteri, horor, komedi, aksi),
-masing-masing 3 bab dan beberapa ulasan. Naskah yang dikirim dalam
-mode demo tersimpan di localStorage browser saja.
+Butuh akun Cloudflare gratis dan `wrangler` terpasang:
 
-## Deploy
+```bash
+npm install -g wrangler
+cd sbmedia-novel
+wrangler login
+wrangler secret put SUPABASE_URL
+# tempel Project URL Supabase saat diminta
+wrangler secret put SUPABASE_ANON_KEY
+# tempel anon public key saat diminta
+wrangler deploy
+```
 
-### GitHub Pages
+Perintah terakhir memakai `wrangler.toml` (nama Worker
+`sbmedia-novel-api`). Setelah deploy, Cloudflare menampilkan URL
+Worker, contoh: `https://sbmedia-novel-api.<nama>.workers.dev`.
+
+> Alternatif tanpa terminal: di dashboard Cloudflare, **Workers &
+> Pages > Create > Worker**, tempel isi `worker.js`, lalu atur dua
+> secrets di **Settings > Variables > Secrets**.
+
+### 3. Isi alamat API di website
+
+Edit `config.js`, isi `apiBase` dengan URL Worker dari langkah 2:
+
+```js
+const SB_NOVEL_CONFIG = {
+  apiBase: "https://sbmedia-novel-api.<nama>.workers.dev"
+};
+```
+
+Muat ulang halaman. Label "Mode Demo" akan hilang dan data sungguhan
+yang tampil. **Jika API terisi tapi Worker tidak bisa dihubungi,
+website menampilkan pesan error yang jelas — tidak diam-diam jatuh
+ke Mode Demo.**
+
+### 4. Deploy website (GitHub Pages)
+
 1. Buat repo baru, misal `sbmedia-novel`.
 2. Upload seluruh isi folder ini ke branch `main` (root repo).
 3. **Settings > Pages > Source:** Deploy from a branch, branch `main`,
    folder `/ (root)`.
 4. Tunggu 1–2 menit, situs tampil di
    `https://<username>.github.io/sbmedia-novel/`.
-5. (Opsional) Tambahkan file `CNAME` berisi subdomain, misal
-   `novel.sbmedia.my.id`, lalu arahkan CNAME subdomain itu ke
-   `<username>.github.io` di pengelola DNS.
-
-### Cloudflare Pages
-1. **Workers & Pages > Create > Pages > Upload assets** (atau hubungkan
-   repo GitHub), upload folder ini.
-2. Atur custom domain `novel.sbmedia.my.id` di pengaturan Pages.
-3. File HTML ini bicara langsung ke Supabase lewat JS di browser,
-   jadi tidak butuh server atau Worker tambahan.
+5. Tambahkan file `CNAME` berisi `novel-sbmedia.my.id`, lalu arahkan
+   CNAME subdomain itu ke `<username>.github.io` di pengelola DNS.
+6. Pastikan origin `https://sakurabeatmedia-gif.github.io` dan
+   `https://novel-sbmedia.my.id` ada di `ALLOWED_ORIGINS` di
+   `worker.js` (sudah ada secara default; edit dan deploy ulang
+   Worker jika domain berubah).
 
 ## Alur naskah (kurasi)
 
-1. Penulis mengisi formulir **Tulis Novel** (judul, nama, **email wajib**,
-   genre, sinopsis, bab pertama).
-2. Naskah masuk dengan status **pending** (menunggu kurasi) — tidak
+1. Penulis **daftar akun** (username unik, nama tampilan, kata sandi
+   min. 6 karakter) lalu **masuk**.
+2. Penulis mengisi formulir **Tulis Novel** (judul, genre, sinopsis,
+   bab pertama). Nama penulis terisi otomatis dari akun dan tidak
+   bisa diubah. Formulir **tidak meminta alamat email**.
+3. Naskah masuk dengan status **pending** (menunggu kurasi) — tidak
    langsung tampil ke publik.
-3. SB_Media memeriksa naskah. Yang lolos diubah statusnya menjadi
-   **approved** (di Supabase langsung, atau lewat Edge Function) dan
-   baru tampil di Beranda / Jelajahi.
-4. Pengunjung bisa membaca, memberi rating bintang 1–5 dan ulasan.
+4. SB_Media memeriksa naskah. Yang lolos diubah statusnya menjadi
+   **approved** secara manual di Supabase Dashboard, dan baru tampil
+   di Beranda / Jelajahi.
+5. Pengunjung bisa membaca, memberi rating bintang 1–5 dan ulasan.
    Jumlah pembaca dan ulasan menjadi sinyal naskah mana yang bagus.
-5. Jika beruntung, novel terpilih akan diadaptasi oleh SB_Media.
-   Penulis dihubungi lewat email yang ditinggalkan di formulir.
+6. Jika beruntung, novel terpilih akan diadaptasi oleh SB_Media.
+   Penulis diumumkan lewat pengumuman resmi SB_Media.
    **Kontak resmi SB_Media hanya melalui email
    sakurabeatmedia@gmail.com** — waspada penipuan yang mengatasnamakan
    SB_Media dari alamat lain.
 
+## Undian Penulis SB_Media
+
+- Diadakan **setiap 3 bulan sekali**, total hadiah **jutaan rupiah**.
+- Syarat: novel harus tampil di website (lolos kurasi). Makin banyak
+  dibaca dan diulas, makin besar peluang menang.
+- Pemenang diumumkan di website ini dan lewat pengumuman resmi
+  SB_Media. Hitung mundur di Beranda dan halaman Tentang dihitung
+  otomatis ke akhir kuartal berjalan (31 Mar / 30 Jun / 30 Sep /
+  31 Des) — tidak ada tanggal yang di-hardcode.
+
 ## Catatan
 
-- Sampul novel dibuat dengan gradasi CSS (tanpa gambar eksternal),
-  jadi situs tetap ringan dan cepat.
+- Sampul novel dibuat dengan gradasi + pola CSS (tanpa gambar
+  eksternal), jadi situs tetap ringan dan cepat.
 - Tidak ada font eksternal berbayar atau API key pihak ketiga.
-- Total ukuran situs di bawah 1 MB.
+- Desktop dan ponsel sengaja dibedakan: desktop lebar maks 1200px,
+  grid 4 kolom, hero dua kolom; ponsel 1 kolom, bottom nav, kartu
+  horizontal.
+- Tidak ada halaman Pengaturan di dalam website.

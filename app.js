@@ -1,12 +1,23 @@
 /* ============================================================
    SB_Media — Novel: app.js
-   Routing hash (#/), data Supabase-first dengan fallback demo,
-   dan semua halaman: Beranda, Jelajahi, Detail, Baca, Tulis,
-   Tentang.
+   Routing hash (#/), data lewat API perantara (Cloudflare
+   Worker) dengan fallback Mode Demo, dan semua halaman:
+   Beranda, Jelajahi, Detail, Baca, Tulis, Tentang, Masuk,
+   Daftar.
    ------------------------------------------------------------
-   KEAMANAN: hanya anon key yang dipakai di browser. Jangan
-   pernah menyimpan service_role key di file ini atau di
-   localStorage. Status naskah hanya bisa diubah dari server.
+   KEAMANAN — BACA DULU:
+   - TIDAK ADA kunci apa pun di file ini. Frontend hanya
+     memanggil API Worker (alamatnya di config.js). Kunci
+     Supabase dipegang Worker sebagai secrets di server.
+   - Login memakai akun sederhana (tabel `authors`): username
+     + kata sandi. Kata sandi TIDAK PERNAH disimpan dalam
+     bentuk asli — yang disimpan hanya salt + hash SHA-256.
+     Di Mode Demo, hash dibuat di browser (lihat registerDemo);
+     ini HANYA untuk demo. Di mode API, hash dibuat di Worker.
+   - Ini auth SEDERHANA untuk MVP, bukan auth kelas produksi
+     seperti Supabase Auth. Token sesi hanyalah string acak
+     yang disimpan di localStorage (bukan JWT aman produksi).
+   - Form Tulis Novel TIDAK meminta alamat kontak penulis.
    ============================================================ */
 'use strict';
 
@@ -41,31 +52,87 @@ function coverStyle(hue) {
 function para(text) {
   return text.split(/\n\s*\n/).map(p => '<p>' + esc(p.trim()) + '</p>').join('');
 }
+function genreClass(genre) {
+  return 'g-' + String(genre || 'lainnya').toLowerCase().replace(/[^a-z]/g, '');
+}
 
-/* ---------- Konfigurasi Supabase (HANYA dari config.js) ----------
-   URL + anon key diisi di file config.js oleh pemilik website.
-   TIDAK ADA halaman pengaturan di UI: pengunjung tidak boleh
-   melihat atau mengubah sambungan Supabase. ---------- */
+/* ---------- Konfigurasi API (HANYA dari config.js) ----------
+   apiBase kosong = Mode Demo. Terisi = panggil Worker. ---------- */
 const LS_LOCAL_KEY = 'sbmedia_local_novels';
 const LS_REVIEWS_KEY = 'sbmedia_local_reviews';
 const LS_READS_KEY = 'sbmedia_local_reads';
+const LS_SESSION_KEY = 'sbmedia_auth_session';
+const LS_AUTHORS_KEY = 'sbmedia_local_authors';
 
-function getConfig() {
-  const base = window.SUPABASE_CONFIG || { url: '', anonKey: '' };
-  return { url: (base.url || '').trim(), anonKey: (base.anonKey || '').trim() };
+function getApiBase() {
+  const base = window.SB_NOVEL_CONFIG || { apiBase: '' };
+  return (base.apiBase || '').trim().replace(/\/$/, '');
 }
-function isLive() {
-  const c = getConfig();
-  return !!(c.url && c.anonKey && window.supabase && window.supabase.createClient);
-}
-let sbClient = null;
-function getClient() {
-  if (!isLive()) return null;
-  if (!sbClient) {
-    const c = getConfig();
-    sbClient = window.supabase.createClient(c.url, c.anonKey);
+function isApiMode() { return getApiBase() !== ''; }
+let apiError = '';
+
+async function apiRequest(path, options) {
+  const res = await fetch(getApiBase() + path, {
+    ...(options || {}),
+    headers: { 'Content-Type': 'application/json', ...((options && options.headers) || {}) },
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) {
+    throw new Error((data && data.error) || ('Server API mengembalikan status ' + res.status));
   }
-  return sbClient;
+  return data;
+}
+
+/* ============================================================
+   HITUNG MUNDUR UNDIAN — akhir kuartal berjalan, dihitung
+   dari tanggal hari ini (tidak ada tanggal yang di-hardcode).
+   Kuartal berakhir 31 Mar / 30 Jun / 30 Sep / 31 Des.
+   ============================================================ */
+function currentQuarterEnd() {
+  const now = new Date();
+  const endMonth = Math.floor(now.getMonth() / 3) * 3 + 2;
+  return new Date(now.getFullYear(), endMonth + 1, 0, 23, 59, 59);
+}
+function countdownParts() {
+  const end = currentQuarterEnd();
+  let diff = Math.max(0, end.getTime() - Date.now());
+  const d = Math.floor(diff / 86400000); diff -= d * 86400000;
+  const h = Math.floor(diff / 3600000); diff -= h * 3600000;
+  const m = Math.floor(diff / 60000); diff -= m * 60000;
+  const s = Math.floor(diff / 1000);
+  return { d, h, m, s, endLabel: end.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) };
+}
+function countdownHtml() {
+  const c = countdownParts();
+  return '<div class="countdown" role="timer" aria-label="Hitung mundur ke akhir kuartal">' +
+    '<span class="count-label">Undian berakhir ' + esc(c.endLabel) + ':</span>' +
+    '<span class="count-box"><b data-cd="d">' + c.d + '</b><span>hari</span></span>' +
+    '<span class="count-box"><b data-cd="h">' + c.h + '</b><span>jam</span></span>' +
+    '<span class="count-box"><b data-cd="m">' + c.m + '</b><span>menit</span></span>' +
+    '<span class="count-box"><b data-cd="s">' + c.s + '</b><span>detik</span></span></div>';
+}
+function tickCountdowns() {
+  const c = countdownParts();
+  document.querySelectorAll('[data-cd="d"]').forEach(el => { el.textContent = c.d; });
+  document.querySelectorAll('[data-cd="h"]').forEach(el => { el.textContent = c.h; });
+  document.querySelectorAll('[data-cd="m"]').forEach(el => { el.textContent = c.m; });
+  document.querySelectorAll('[data-cd="s"]').forEach(el => { el.textContent = c.s; });
+}
+setInterval(tickCountdowns, 1000);
+
+/* ---------- Teks undian (dipakai di Beranda, Tulis, Tentang) ---------- */
+function lotteryTermsHtml() {
+  return '<ul class="lottery-terms">' +
+    '<li>Novel harus tampil di website — artinya sudah lolos kurasi SB_Media.</li>' +
+    '<li>Makin banyak dibaca dan diulas, makin besar peluangmu menang.</li>' +
+    '<li>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media.</li>' +
+    '</ul>';
+}
+function lotteryBannerHtml() {
+  return '<div class="lottery-banner"><div class="lb-text"><b>&#127942; Undian Penulis SB_Media — setiap 3 bulan sekali, total hadiah jutaan rupiah.</b>' +
+    '<p>Novelmu tampil di website, dibaca banyak orang, dan berkesempatan menang. Tanpa biaya apa pun.</p></div>' +
+    countdownHtml() + '</div>';
 }
 
 /* ============================================================
@@ -186,6 +253,7 @@ DEMO_NOVELS.push(
   }
 );
 
+
 /* ---------- Penyimpanan lokal (mode demo) ---------- */
 function loadLocal(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; }
@@ -213,43 +281,108 @@ function allNovelsLocal() {
 }
 function findNovelLocal(id) { return allNovelsLocal().find(n => n.id === id) || null; }
 
-/* ---------- Lapisan data: Supabase dulu, demo sebagai cadangan ---------- */
+/* ============================================================
+   AUTH — akun penulis (username + kata sandi)
+   Mode API: akun tersimpan di Supabase tabel `authors`
+   lewat Worker. Mode Demo: akun tersimpan di localStorage
+   dengan aturan validasi yang sama. Kata sandi tidak pernah
+   disimpan dalam bentuk asli: hanya salt + hash SHA-256.
+   ============================================================ */
+function isValidUsername(u) { return /^[a-zA-Z0-9_]{3,}$/.test(u || ''); }
+function isValidPassword(p) { return typeof p === 'string' && p.length >= 6; }
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function randomHex(bytes) {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return [...arr].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null'); }
+  catch (e) { return null; }
+}
+function saveSession(s) { saveLocal(LS_SESSION_KEY, s); }
+function clearSession() { try { localStorage.removeItem(LS_SESSION_KEY); } catch (e) { /* abaikan */ } }
+
+async function registerDemo(username, displayName, password) {
+  const authors = loadLocal(LS_AUTHORS_KEY, []);
+  if (authors.some(a => a.username === username.toLowerCase())) {
+    throw new Error('Username sudah dipakai. Pilih username lain.');
+  }
+  /* CATATAN DEMO: hash dibuat di browser dengan crypto.subtle.
+     Ini HANYA untuk Mode Demo (data tersimpan di localStorage
+     perangkat sendiri). Di mode API, hash dibuat di Worker. */
+  const salt = randomHex(16);
+  const passwordHash = await sha256Hex(salt + password);
+  authors.push({ username: username.toLowerCase(), display_name: displayName, salt, password_hash: passwordHash });
+  saveLocal(LS_AUTHORS_KEY, authors);
+  return { username: username.toLowerCase(), display_name: displayName, author_id: null, token: 'sess_' + randomHex(24) };
+}
+async function loginDemo(username, password) {
+  const authors = loadLocal(LS_AUTHORS_KEY, []);
+  const author = authors.find(a => a.username === String(username).toLowerCase());
+  if (!author) throw new Error('Username atau kata sandi salah.');
+  const hash = await sha256Hex(author.salt + password);
+  if (hash !== author.password_hash) throw new Error('Username atau kata sandi salah.');
+  return { username: author.username, display_name: author.display_name, author_id: null, token: 'sess_' + randomHex(24) };
+}
+
+async function registerAccount(form) {
+  if (!isValidUsername(form.username)) throw new Error('Username hanya boleh huruf, angka, dan underscore, minimal 3 karakter.');
+  if (!form.displayName.trim()) throw new Error('Nama tampilan wajib diisi.');
+  if (!isValidPassword(form.password)) throw new Error('Kata sandi minimal 6 karakter.');
+  if (form.password !== form.passwordConfirm) throw new Error('Konfirmasi kata sandi tidak cocok.');
+  if (isApiMode()) {
+    return apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: form.username, display_name: form.displayName, password: form.password, password_confirm: form.passwordConfirm }),
+    });
+  }
+  return registerDemo(form.username, form.displayName, form.password);
+}
+async function loginAccount(username, password) {
+  if (!username || !password) throw new Error('Username dan kata sandi wajib diisi.');
+  if (isApiMode()) {
+    return apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  }
+  return loginDemo(username, password);
+}
+function logout() {
+  clearSession();
+  renderAuthArea();
+  location.hash = '#/';
+}
+
+/* ---------- Lapisan data: API Worker dulu, demo sebagai cadangan ---------- */
 async function fetchNovels() {
-  const client = getClient();
-  if (client) {
+  if (isApiMode()) {
     try {
-      const { data, error } = await client
-        .from('novels').select('*, chapters(id, chapter_number, title), reviews(id, reviewer_name, rating, comment, created_at)')
-        .eq('status', 'approved').order('created_at', { ascending: false });
-      if (error) throw error;
-      if (data && data.length) {
-        return data.map(n => ({
-          id: n.id, title: n.title, author: n.author_name, genre: n.genre,
-          synopsis: n.synopsis, status: n.novel_status || 'Berlanjut',
-          hue: n.cover_hue || 210, reads: n.read_count || 0,
-          chapters: (n.chapters || []).sort((a, b) => a.chapter_number - b.chapter_number)
-            .map(c => ({ id: c.id, n: c.chapter_number, title: c.title, content: '' })),
-          reviews: (n.reviews || []).map(r => ({ name: r.reviewer_name, rating: r.rating, comment: r.comment, date: (r.created_at || '').slice(0, 10) }))
-        }));
-      }
-      // Supabase terhubung tapi belum ada novel yang disetujui:
-      // tampilkan daftar kosong, bukan data demo.
-      return [];
+      apiError = '';
+      return await apiRequest('/api/novels');
     } catch (e) {
-      console.warn('Supabase gagal, memakai data demo:', e);
+      /* API terisi tapi gagal: tampilkan error yang jelas dan
+         JANGAN diam-diam jatuh ke Mode Demo. */
+      apiError = e.message || 'Tidak bisa menghubungi server API.';
+      updateModeBanner();
+      return [];
     }
   }
   return allNovelsLocal();
 }
 
 async function fetchChapterContent(novelId, chapterId) {
-  const client = getClient();
-  if (client) {
+  if (isApiMode()) {
     try {
-      const { data, error } = await client.from('chapters').select('content').eq('id', chapterId).single();
-      if (error) throw error;
-      return data ? data.content : '';
-    } catch (e) { console.warn('Gagal memuat isi bab dari Supabase:', e); }
+      const chapters = await apiRequest('/api/chapters?novel_id=' + encodeURIComponent(novelId));
+      const ch = (chapters || []).find(c => String(c.id) === String(chapterId));
+      return ch ? ch.content : '';
+    } catch (e) { console.warn('Gagal memuat isi bab dari API:', e); return ''; }
   }
   const novel = findNovelLocal(novelId);
   const ch = novel ? novel.chapters.find(c => c.id === chapterId) : null;
@@ -257,9 +390,8 @@ async function fetchChapterContent(novelId, chapterId) {
 }
 
 async function incrementReads(novelId) {
-  const client = getClient();
-  if (client) {
-    try { await client.rpc('increment_novel_reads', { p_novel_id: novelId }); return; }
+  if (isApiMode()) {
+    try { await apiRequest('/api/reads/' + encodeURIComponent(novelId), { method: 'POST', body: JSON.stringify({}) }); return; }
     catch (e) { /* lanjut ke hitungan lokal */ }
   }
   const reads = loadLocal(LS_READS_KEY, {});
@@ -268,13 +400,11 @@ async function incrementReads(novelId) {
 }
 
 async function submitReview(novelId, review) {
-  const client = getClient();
-  if (client) {
-    const { error } = await client.from('reviews').insert({
-      novel_id: novelId, reviewer_name: review.name, rating: review.rating,
-      comment: review.comment, status: 'approved'
+  if (isApiMode()) {
+    await apiRequest('/api/reviews', {
+      method: 'POST',
+      body: JSON.stringify({ novel_id: novelId, reviewer_name: review.name, rating: review.rating, comment: review.comment }),
     });
-    if (error) throw error;
     return;
   }
   const all = loadLocal(LS_REVIEWS_KEY, {});
@@ -283,19 +413,19 @@ async function submitReview(novelId, review) {
 }
 
 async function submitNovel(form) {
-  const client = getClient();
-  if (client) {
-    const { data, error } = await client.from('novels').insert({
-      title: form.title, author_name: form.author, author_email: form.email,
-      genre: form.genre, synopsis: form.synopsis, status: 'pending',
-      novel_status: 'Berlanjut', cover_hue: Math.floor(Math.random() * 360)
-    }).select('id').single();
-    if (error) throw error;
-    const { error: chErr } = await client.from('chapters').insert({
-      novel_id: data.id, chapter_number: 1, title: form.chapterTitle,
-      content: form.chapterContent, status: 'pending'
+  if (isApiMode()) {
+    const created = await apiRequest('/api/novels', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: form.title, author_name: form.author, author_id: form.authorId || null,
+        genre: form.genre, synopsis: form.synopsis,
+      }),
     });
-    if (chErr) throw chErr;
+    if (!created || !created.id) throw new Error('Server tidak mengembalikan id novel.');
+    await apiRequest('/api/chapters', {
+      method: 'POST',
+      body: JSON.stringify({ novel_id: created.id, chapter_number: 1, title: form.chapterTitle, content: form.chapterContent }),
+    });
     return;
   }
   const extra = loadLocal(LS_LOCAL_KEY, []);
@@ -326,7 +456,7 @@ function novelCard(n) {
     '<p class="card-synopsis">' + esc(n.synopsis) + '</p>' +
     '<div class="card-meta">' +
     '<span class="badge ' + (n.status === 'Tamat' ? 'badge-done' : n.status === 'Menunggu Kurasi' ? 'badge-pending' : 'badge-ongoing') + '">' + esc(n.status) + '</span>' +
-    '<span class="badge badge-genre">' + esc(n.genre) + '</span>' +
+    '<span class="badge badge-genre ' + genreClass(n.genre) + '">' + esc(n.genre) + '</span>' +
     '<span>' + stars(rating) + ' ' + (rating ? rating.toFixed(1) : '-') + '</span>' +
     '<span>&#128065; ' + fmtNum(n.reads) + ' dibaca</span>' +
     '<span>' + (n.chapters ? n.chapters.length : 0) + ' bab</span>' +
@@ -344,14 +474,50 @@ function setActiveNav(route) {
   window.scrollTo(0, 0);
 }
 
+function renderAuthArea() {
+  const area = document.getElementById('authArea');
+  const navLogin = document.getElementById('navLogin');
+  const session = getSession();
+  if (!area) return;
+  if (session) {
+    area.innerHTML = '<span class="nav-user" title="' + esc(session.display_name || session.username) + '">Halo, ' + esc(session.display_name || session.username) + '</span>' +
+      '<button class="btn-logout" type="button" id="logoutBtn">Keluar</button>';
+    const btn = document.getElementById('logoutBtn');
+    if (btn) btn.addEventListener('click', logout);
+    if (navLogin) navLogin.style.display = 'none';
+  } else {
+    area.innerHTML = '<a class="btn-login" href="#/masuk">Masuk</a><a class="btn-register" href="#/daftar">Daftar</a>';
+    if (navLogin) navLogin.style.display = '';
+  }
+}
+
 function updateModeBanner() {
-  if (isLive()) {
+  if (isApiMode() && apiError) {
+    modeBanner.className = 'mode-banner error';
+    modeBanner.innerHTML = '&#9888; Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Worker, lalu muat ulang halaman.';
+  } else if (isApiMode()) {
     modeBanner.className = 'mode-banner live';
-    modeBanner.innerHTML = '&#10003; Terhubung ke Supabase — menampilkan data sungguhan.';
+    modeBanner.innerHTML = '&#10003; Terhubung ke API SB_Media — menampilkan data sungguhan.';
   } else {
     modeBanner.className = 'mode-banner';
-    modeBanner.innerHTML = 'Mode Demo — menampilkan novel contoh.';
+    modeBanner.innerHTML = 'Mode Demo — menampilkan novel contoh. Sambungkan API Worker untuk data sungguhan (lihat README).';
   }
+}
+
+function apiErrorBox() {
+  if (!apiError) return '';
+  return '<div class="error-box"><strong>Gagal memuat data dari server API.</strong><br>' + esc(apiError) +
+    '<br>Periksa alamat API di config.js dan pastikan Worker sudah di-deploy dan secrets-nya sudah diatur. Data contoh tidak ditampilkan selama API aktif.</div>';
+}
+
+function afterLoginTarget() {
+  try { return sessionStorage.getItem('sbmedia_after_login') || '#/'; }
+  catch (e) { return '#/'; }
+}
+function goAfterLogin() {
+  let target = '#/';
+  try { target = sessionStorage.getItem('sbmedia_after_login') || '#/'; sessionStorage.removeItem('sbmedia_after_login'); } catch (e) { /* abaikan */ }
+  location.hash = target;
 }
 
 /* ---------- Halaman: Beranda ---------- */
@@ -362,25 +528,52 @@ async function renderHome() {
   const sorted = [...novels].sort((a, b) => (b.reads || 0) - (a.reads || 0));
   const popular = sorted.slice(0, 4);
   const newest = [...novels].sort((a, b) => (b.id || '').localeCompare(a.id || '')).slice(0, 4);
+  const totalReads = novels.reduce((a, n) => a + (n.reads || 0), 0);
+  const totalReviews = novels.reduce((a, n) => a + ((n.reviews || []).length), 0);
+  const totalAuthors = new Set(novels.map(n => n.author)).size;
   appEl.innerHTML =
+    lotteryBannerHtml() +
     '<section class="hero"><div>' +
+    '<span class="hero-kicker">Baca &amp; Tulis Novel — Gratis</span>' +
     '<h1>Baca novel, <em>tulis novelmu</em> — semua gratis.</h1>' +
     '<p>SB_Media membuka pintu bagi penulis baru. Baca karya-karya pilihan, beri ulasanmu, dan kirim naskahmu sendiri. <strong>Jika beruntung, novel Anda akan diadaptasi.</strong></p>' +
     '<div class="hero-actions">' +
     '<a class="btn btn-primary" href="#/jelajahi">Mulai Membaca</a>' +
     '<a class="btn btn-ghost" href="#/tulis">Tulis Novel</a></div></div>' +
     '<aside class="hero-side"><h2>Bagaimana cara kerjanya?</h2><ol>' +
-    '<li>Tulis dan kirim naskahmu lewat formulir <strong>Tulis Novel</strong>.</li>' +
-    '<li>Tim SB_Media memeriksa naskahmu. Sertakan <strong>email</strong> agar bisa dihubungi.</li>' +
-    '<li>Naskah terpilih tampil di website dan dibaca pengunjung lain.</li>' +
-    '<li>Jika beruntung, novelmu akan diadaptasi oleh SB_Media.</li>' +
-    '</ol><p class="hero-note">Kontak resmi SB_Media hanya melalui email sakurabeatmedia@gmail.com.</p></aside>' +
+    '<li><strong>Daftar</strong> akun penulis, lalu kirim naskahmu lewat formulir <strong>Tulis Novel</strong>.</li>' +
+    '<li>Tim SB_Media memeriksa naskahmu. Naskah yang lolos akan tampil di website.</li>' +
+    '<li>Naskah terpilih dibaca pengunjung lain dan mendapat ulasan serta rating.</li>' +
+    '<li>Jika beruntung, novelmu akan diadaptasi oleh SB_Media — plus kesempatan menang <strong>Undian Penulis</strong> setiap 3 bulan.</li>' +
+    '</ol><p class="hero-note">Kontak resmi SB_Media hanya melalui sakurabeatmedia@gmail.com.</p></aside>' +
     '</section>' +
+    apiErrorBox() +
+    '<div class="home-stats">' +
+    '<div class="stat-card"><b>' + fmtNum(novels.length) + '</b><span>Novel Tayang</span></div>' +
+    '<div class="stat-card"><b>' + fmtNum(totalAuthors) + '</b><span>Penulis</span></div>' +
+    '<div class="stat-card"><b>' + fmtNum(totalReads) + '</b><span>Kali Dibaca</span></div>' +
+    '<div class="stat-card"><b>' + fmtNum(totalReviews) + '</b><span>Ulasan Pembaca</span></div>' +
+    '</div>' +
     '<h2 class="section-title">Paling Banyak Dibaca</h2>' +
     (popular.length ? '<div class="novel-grid">' + popular.map(novelCard).join('') + '</div>' : '<p class="empty">Belum ada novel yang tampil.</p>') +
     '<h2 class="section-title">Terbaru</h2>' +
+    '<p class="section-sub">Karya terbaru yang lolos kurasi dan sudah bisa dibaca.</p>' +
     (newest.length ? '<div class="novel-grid">' + newest.map(novelCard).join('') + '</div>' : '') +
-    '<p style="text-align:center;margin-top:28px"><a class="btn btn-dark" href="#/jelajahi">Lihat Semua Novel &rarr;</a></p>';
+    '<p style="text-align:center;margin-top:28px"><a class="btn btn-dark" href="#/jelajahi">Lihat Semua Novel &rarr;</a></p>' +
+    '<h2 class="section-title">Kenapa Menulis di Sini?</h2>' +
+    '<p class="section-sub">Bukan sekadar tempat menyimpan naskah — SB_Media memberi jalan bagi penulis baru untuk dibaca dan dikenal.</p>' +
+    '<div class="why-grid">' +
+    '<div class="why-card"><div class="why-icon">&#128214;</div><h3>Gratis, Tanpa Biaya</h3><p>Membaca dan mengirim naskah tidak dipungut biaya apa pun. Tidak ada pembayaran tersembunyi.</p></div>' +
+    '<div class="why-card"><div class="why-icon">&#10024;</div><h3>Kesempatan Diadaptasi</h3><p>Naskah terpilih berkesempatan diadaptasi oleh SB_Media. Jika beruntung, novel Anda akan diadaptasi.</p></div>' +
+    '<div class="why-card"><div class="why-icon">&#127942;</div><h3>Undian Tiap 3 Bulan</h3><p>Undian Penulis SB_Media setiap 3 bulan sekali, total hadiah jutaan rupiah untuk penulis yang novelnya tayang.</p></div>' +
+    '<div class="why-card"><div class="why-icon">&#128172;</div><h3>Dibaca &amp; Diulas</h3><p>Pembaca memberi rating dan ulasan jujur — sinyal nyata naskah mana yang paling disukai.</p></div>' +
+    '</div>' +
+    '<section class="lottery-section"><h2>&#127942; Undian Penulis SB_Media</h2>' +
+    '<p>Setiap 3 bulan sekali, SB_Media mengundi penulis yang novelnya tampil di website ini. Total hadiah jutaan rupiah. Tidak ada biaya pendaftaran — cukup menulis dan dibaca.</p>' +
+    lotteryTermsHtml() +
+    '<p>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media. Waspada penipuan: pengumuman resmi hanya dari sakurabeatmedia@gmail.com.</p>' +
+    countdownHtml() +
+    '<br><a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></section>';
 }
 
 /* ---------- Halaman: Jelajahi ---------- */
@@ -390,6 +583,7 @@ async function renderBrowse() {
   NOVELS_CACHE = novels;
   appEl.innerHTML =
     '<div class="page-head"><h1>Jelajahi Novel</h1><p>Cari berdasarkan judul, penulis, atau genre. Klik kartu novel untuk membaca sinopsis, daftar bab, dan ulasan pembaca.</p></div>' +
+    apiErrorBox() +
     '<div class="browse-layout"><aside class="filters"><h2>Filter</h2>' +
     '<div class="filter-group"><label for="fStatus">Status</label>' +
     '<select id="fStatus"><option>Semua</option><option>Berlanjut</option><option>Tamat</option></select></div>' +
@@ -433,7 +627,7 @@ async function renderDetail(id) {
   NOVELS_CACHE = novels;
   const novel = novels.find(n => String(n.id) === String(id));
   if (!novel) {
-    appEl.innerHTML = '<p class="empty">Novel tidak ditemukan. <a href="#/jelajahi">Kembali ke Jelajahi</a></p>';
+    appEl.innerHTML = apiErrorBox() + '<p class="empty">Novel tidak ditemukan. <a href="#/jelajahi">Kembali ke Jelajahi</a></p>';
     return;
   }
   const rating = avgRating(novel);
@@ -481,7 +675,7 @@ async function renderDetail(id) {
       e.target.reset();
       setTimeout(() => renderDetail(id), 800);
     } catch (err) {
-      msg.textContent = 'Gagal mengirim ulasan. Coba lagi sebentar lagi.';
+      msg.textContent = 'Gagal mengirim ulasan: ' + (err.message || 'coba lagi sebentar lagi.');
       msg.style.color = '#8c1d1d';
     }
   });
@@ -519,51 +713,144 @@ async function renderReader(novelId, chapterId) {
   $('#fontUp').addEventListener('click', () => { readerFont = Math.min(1.5, readerFont + 0.12); $('#readerText').style.fontSize = readerFont + 'rem'; });
 }
 
-/* ---------- Halaman: Tulis Novel ---------- */
+/* ---------- Halaman: Tulis Novel ----------
+   TIDAK meminta alamat kontak penulis. Penulis masuk dulu dengan akun,
+   nama penulis terisi otomatis dari akun dan tidak bisa diubah. */
 function renderWrite() {
   setActiveNav('write');
+  const session = getSession();
+  if (!session) {
+    try { sessionStorage.setItem('sbmedia_after_login', '#/tulis'); } catch (e) { /* abaikan */ }
+    appEl.innerHTML =
+      '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
+      '<div class="login-required"><h2>Masuk dulu untuk menulis</h2>' +
+      '<p>Untuk mengirim naskah, kamu perlu punya akun penulis. Daftar gratis — cukup username, nama tampilan, dan kata sandi. Nama penulis di naskahmu akan mengikuti nama akunmu.</p>' +
+      '<p><a class="btn btn-primary" href="#/masuk">Masuk</a> &nbsp; <a class="btn btn-outline" href="#/daftar">Daftar Akun Penulis</a></p></div>';
+    return;
+  }
   appEl.innerHTML =
     '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskah diperiksa dulu sebelum tampil di website.</p></div>' +
     '<div class="lucky-box"><b>&#10024; Jika beruntung, novel Anda akan diadaptasi.</b>' +
-    '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis yang terpilih akan dihubungi lewat email yang ditinggalkan di formulir ini.</p></div>' +
+    '<p>Novel terpilih akan diadaptasi oleh SB_Media. Penulis terpilih dihubungi lewat pengumuman resmi SB_Media.</p></div>' +
+    '<div class="lottery-banner"><div class="lb-text"><b>&#127942; Undian Penulis SB_Media — setiap 3 bulan sekali, total hadiah jutaan rupiah.</b>' +
+    '<p>Novel yang lolos kurasi dan tampil di website otomatis berkesempatan menang. Makin banyak dibaca dan diulas, makin besar peluangmu.</p></div>' +
+    countdownHtml() + '</div>' +
     '<form class="form-card" id="writeForm" novalidate>' +
     '<div id="writeMsg"></div>' +
     '<div class="form-row"><label for="wTitle">Judul Novel <span class="req">*</span></label><input id="wTitle" required maxlength="120" placeholder="Contoh: Pedang Cahaya Arunika"></div>' +
-    '<div class="form-row two"><div><label for="wAuthor">Nama Penulis <span class="req">*</span></label><input id="wAuthor" required maxlength="80" placeholder="Namamu"></div>' +
-    '<div><label for="wEmail">Email Penulis <span class="req">*</span></label><input id="wEmail" type="email" required maxlength="120" placeholder="nama@email.com"><p class="hint">Wajib diisi — email ini dipakai untuk menghubungimu jika naskahmu terpilih.</p></div></div>' +
+    '<div class="form-row"><label for="wAuthor">Nama Penulis</label><input id="wAuthor" readonly value="' + esc(session.display_name || session.username) + '"><p class="hint">Nama penulis mengikuti akunmu (' + esc(session.username) + ') dan tidak bisa diubah di sini.</p></div>' +
     '<div class="form-row"><label for="wGenre">Genre <span class="req">*</span></label><select id="wGenre"><option>Fantasi</option><option>Romansa</option><option>Misteri</option><option>Horor</option><option>Komedi</option><option>Aksi</option><option>Lainnya</option></select></div>' +
     '<div class="form-row"><label for="wSynopsis">Sinopsis <span class="req">*</span></label><textarea id="wSynopsis" required maxlength="1000" placeholder="Ceritakan novelmu dalam beberapa kalimat: tokohnya siapa, konfliknya apa, dan kenapa pembaca harus membacanya."></textarea></div>' +
     '<div class="form-row"><label for="wChapterTitle">Judul Bab Pertama <span class="req">*</span></label><input id="wChapterTitle" required maxlength="120" placeholder="Contoh: Pedang di Reruntuhan"></div>' +
     '<div class="form-row"><label for="wChapter">Isi Bab Pertama <span class="req">*</span></label><textarea id="wChapter" required style="min-height:220px" placeholder="Tulis isi bab pertamamu di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint">Kirim bab pertama dulu — cukup untuk penilaian awal. Bab berikutnya bisa dikirim setelah naskahmu terpilih.</p></div>' +
     '<button class="btn btn-primary" type="submit">Kirim Naskah</button>' +
-    '<div class="anti-fraud"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. SB_Media tidak pernah meminta biaya apa pun dan tidak pernah menghubungi penulis dari alamat email lain.</div>' +
+    '<div class="anti-fraud"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui <strong>sakurabeatmedia@gmail.com</strong>. SB_Media tidak pernah meminta biaya apa pun dan tidak pernah menghubungi penulis dari alamat lain.</div>' +
     '</form>';
 
   $('#writeForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('#writeMsg');
     const form = {
-      title: $('#wTitle').value.trim(), author: $('#wAuthor').value.trim(),
-      email: $('#wEmail').value.trim(), genre: $('#wGenre').value,
+      title: $('#wTitle').value.trim(),
+      author: session.display_name || session.username,
+      authorId: session.author_id || null,
+      genre: $('#wGenre').value,
       synopsis: $('#wSynopsis').value.trim(),
       chapterTitle: $('#wChapterTitle').value.trim(),
       chapterContent: $('#wChapter').value.trim()
     };
-    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email);
-    if (!form.title || !form.author || !form.synopsis || !form.chapterTitle || !form.chapterContent) {
+    if (!form.title || !form.synopsis || !form.chapterTitle || !form.chapterContent) {
       msg.innerHTML = '<div class="form-error">Semua kolom bertanda * wajib diisi.</div>'; return;
-    }
-    if (!emailOk) {
-      msg.innerHTML = '<div class="form-error">Email tidak valid. Periksa lagi alamat emailmu — email ini wajib, karena di sinilah kamu akan dihubungi jika naskahmu terpilih.</div>'; return;
     }
     try {
       await submitNovel(form);
       NOVELS_CACHE = [];
-      msg.innerHTML = '<div class="form-ok"><strong>Naskahmu sudah terkirim.</strong> Tim SB_Media akan memeriksanya. Jika beruntung, novelmu akan diadaptasi dan kamu akan dihubungi lewat email <strong>' + esc(form.email) + '</strong>.</div>';
+      msg.innerHTML = '<div class="form-ok"><strong>Naskahmu sudah terkirim.</strong> Tim SB_Media akan memeriksanya. Jika beruntung, novelmu akan diadaptasi dan namamu diumumkan lewat pengumuman resmi SB_Media.</div>';
       e.target.reset();
       window.scrollTo(0, 0);
     } catch (err) {
-      msg.innerHTML = '<div class="form-error">Gagal mengirim naskah. Periksa sambungan Supabase, lalu coba lagi.</div>';
+      msg.innerHTML = '<div class="form-error">Gagal mengirim naskah: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
+    }
+  });
+}
+
+/* ---------- Halaman: Masuk ---------- */
+function renderLogin() {
+  setActiveNav('auth');
+  const session = getSession();
+  if (session) {
+    appEl.innerHTML =
+      '<div class="page-head"><h1>Masuk</h1></div>' +
+      '<div class="login-required"><h2>Kamu sudah masuk</h2>' +
+      '<p>Kamu masuk sebagai <strong>' + esc(session.display_name || session.username) + '</strong> (@' + esc(session.username) + ').</p>' +
+      '<p><a class="btn btn-primary" href="#/tulis">Tulis Novel</a> &nbsp; <button class="btn btn-outline" type="button" id="logoutBtn2">Keluar</button></p></div>';
+    $('#logoutBtn2').addEventListener('click', logout);
+    return;
+  }
+  appEl.innerHTML =
+    '<div class="page-head"><h1>Masuk</h1><p>Masuk dengan akun penulis SB_Media untuk mengirim naskah.</p></div>' +
+    '<form class="form-card" id="loginForm" novalidate>' +
+    '<div id="loginMsg"></div>' +
+    '<div class="form-row"><label for="lUser">Username <span class="req">*</span></label><input id="lUser" required maxlength="40" autocomplete="username" placeholder="Username kamu"></div>' +
+    '<div class="form-row"><label for="lPass">Kata Sandi <span class="req">*</span></label><input id="lPass" type="password" required autocomplete="current-password" placeholder="Kata sandimu"></div>' +
+    '<button class="btn btn-primary" type="submit">Masuk</button>' +
+    '<p class="auth-switch">Belum punya akun? <a href="#/daftar">Daftar akun penulis</a></p>' +
+    '</form>';
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#loginMsg');
+    try {
+      const account = await loginAccount($('#lUser').value.trim(), $('#lPass').value);
+      saveSession({ username: account.username, display_name: account.display_name, author_id: account.author_id || null, token: account.token });
+      renderAuthArea();
+      msg.innerHTML = '<div class="form-ok">Berhasil masuk. Selamat datang, <strong>' + esc(account.display_name || account.username) + '</strong>!</div>';
+      setTimeout(goAfterLogin, 600);
+    } catch (err) {
+      msg.innerHTML = '<div class="form-error">' + esc(err.message || 'Gagal masuk. Coba lagi.') + '</div>';
+    }
+  });
+}
+
+/* ---------- Halaman: Daftar ---------- */
+function renderRegister() {
+  setActiveNav('auth');
+  const session = getSession();
+  if (session) {
+    appEl.innerHTML =
+      '<div class="page-head"><h1>Daftar</h1></div>' +
+      '<div class="login-required"><h2>Kamu sudah punya akun dan sudah masuk</h2>' +
+      '<p>Kamu masuk sebagai <strong>' + esc(session.display_name || session.username) + '</strong>.</p>' +
+      '<p><a class="btn btn-primary" href="#/tulis">Tulis Novel</a></p></div>';
+    return;
+  }
+  appEl.innerHTML =
+    '<div class="page-head"><h1>Daftar Akun Penulis</h1><p>Akun gratis untuk mengirim naskah novel. Cukup username, nama tampilan, dan kata sandi.</p></div>' +
+    '<form class="form-card" id="regForm" novalidate>' +
+    '<div id="regMsg"></div>' +
+    '<div class="form-row"><label for="rUser">Username <span class="req">*</span></label><input id="rUser" required maxlength="40" autocomplete="username" placeholder="Contoh: rania_kirana"><p class="hint">Huruf, angka, dan underscore saja, minimal 3 karakter. Username bersifat unik dan tidak bisa diubah.</p></div>' +
+    '<div class="form-row"><label for="rName">Nama Tampilan <span class="req">*</span></label><input id="rName" required maxlength="80" placeholder="Nama yang tampil sebagai penulis, contoh: Rania Kirana"></div>' +
+    '<div class="form-row two"><div><label for="rPass">Kata Sandi <span class="req">*</span></label><input id="rPass" type="password" required autocomplete="new-password" placeholder="Minimal 6 karakter"></div>' +
+    '<div><label for="rPass2">Konfirmasi Kata Sandi <span class="req">*</span></label><input id="rPass2" type="password" required autocomplete="new-password" placeholder="Ulangi kata sandi"></div></div>' +
+    '<button class="btn btn-primary" type="submit">Buat Akun</button>' +
+    '<p class="auth-switch">Sudah punya akun? <a href="#/masuk">Masuk di sini</a></p>' +
+    '<div class="anti-fraud"><b>Keamanan akun.</b> Kata sandimu tidak pernah disimpan dalam bentuk asli — yang disimpan hanya hash terenkripsi. Jangan memakai kata sandi yang sama dengan akun pentingmu yang lain.</div>' +
+    '</form>';
+  $('#regForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#regMsg');
+    try {
+      const account = await registerAccount({
+        username: $('#rUser').value.trim(),
+        displayName: $('#rName').value.trim(),
+        password: $('#rPass').value,
+        passwordConfirm: $('#rPass2').value
+      });
+      saveSession({ username: account.username, display_name: account.display_name, author_id: account.author_id || null, token: account.token });
+      renderAuthArea();
+      msg.innerHTML = '<div class="form-ok">Akun berhasil dibuat. Selamat datang, <strong>' + esc(account.display_name || account.username) + '</strong>! Kamu bisa langsung menulis novel.</div>';
+      setTimeout(goAfterLogin, 800);
+    } catch (err) {
+      msg.innerHTML = '<div class="form-error">' + esc(err.message || 'Gagal membuat akun. Coba lagi.') + '</div>';
     }
   });
 }
@@ -573,15 +860,22 @@ function renderAbout() {
   setActiveNav('about');
   appEl.innerHTML =
     '<div class="page-head"><h1>Tentang SB_Media Novel</h1><p>Tempat membaca novel pilihan dan mengirim naskah untuk penulis baru.</p></div>' +
-    '<div class="about-grid">' +
+    '<section class="lottery-section" style="margin-top:0"><h2>&#127942; Undian Penulis SB_Media</h2>' +
+    '<p>Setiap 3 bulan sekali, SB_Media mengundi penulis yang novelnya tampil di website ini. Total hadiah jutaan rupiah.</p>' +
+    lotteryTermsHtml() +
+    '<p>Pemenang diumumkan di website ini dan lewat pengumuman resmi SB_Media. Waspada penipuan: pengumuman resmi hanya dari sakurabeatmedia@gmail.com.</p>' +
+    countdownHtml() +
+    '<br><a class="btn btn-primary" href="#/tulis">Ikut Undian — Tulis Novelmu</a></section>' +
+    '<div class="about-grid" style="margin-top:20px">' +
     '<div class="about-card"><h2>Apa itu SB_Media Novel?</h2><p>SB_Media adalah penerbit dan rumah kreatif dari Batam. Selain menerbitkan buku belajar dan buku akademik di Google Play Books, SB_Media membuka pintu bagi penulis novel baru melalui website ini.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
     '<div class="about-card"><h2>Cara Kerja</h2><ol class="steps">' +
-    '<li><strong>Tulis.</strong> Isi formulir Tulis Novel: judul, nama, email, genre, sinopsis, dan bab pertama.</li>' +
+    '<li><strong>Daftar.</strong> Buat akun penulis: username, nama tampilan, dan kata sandi.</li>' +
+    '<li><strong>Tulis.</strong> Isi formulir Tulis Novel: judul, genre, sinopsis, dan bab pertama. Nama penulis terisi otomatis dari akunmu.</li>' +
     '<li><strong>Kurasi.</strong> Tim SB_Media memeriksa naskah yang masuk. Naskah yang lolos tampil di website.</li>' +
     '<li><strong>Dibaca &amp; diulas.</strong> Pengunjung membaca naskahmu dan memberi rating serta ulasan. Jumlah pembaca dan ulasan menjadi sinyal naskah mana yang bagus.</li>' +
-    '<li><strong>Jika beruntung, novel Anda akan diadaptasi.</strong> Penulis terpilih dihubungi lewat email.</li>' +
+    '<li><strong>Jika beruntung, novel Anda akan diadaptasi.</strong> Penulis terpilih diumumkan lewat pengumuman resmi SB_Media.</li>' +
     '</ol></div>' +
-    '<div class="about-card"><h2>Untuk Penulis</h2><p>Kirim bab pertama, sinopsis, dan email yang aktif. Kamu tidak perlu menunggu novelmu selesai untuk mengirim — cukup bab pertama yang kuat. Pastikan naskahmu karya orisinalmu sendiri.</p></div>' +
+    '<div class="about-card"><h2>Untuk Penulis</h2><p>Kirim bab pertama dan sinopsis yang kuat — kamu tidak perlu menunggu novelmu selesai untuk mengirim. Pastikan naskahmu karya orisinalmu sendiri. Novel yang lolos kurasi otomatis berkesempatan menang Undian Penulis setiap 3 bulan: makin banyak dibaca dan diulas, makin besar peluangmu.</p></div>' +
     '<div class="about-card"><h2>Untuk Pembaca</h2><p>Baca novel gratis, beri rating bintang 1–5 dan ulasan jujurmu. Ulasanmu membantu penulis berkembang dan membantu SB_Media memilih naskah yang layak diadaptasi.</p></div>' +
     '</div>' +
     '<div class="anti-fraud" style="margin-top:20px"><b>&#9888; Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. Jika ada yang menghubungi dan mengatasnamakan SB_Media dari alamat lain, itu bukan dari kami.</div>';
@@ -598,6 +892,8 @@ function route() {
   if (page === 'baca' && parts[1] && parts[2]) return renderReader(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tulis') return renderWrite();
   if (page === 'tentang') return renderAbout();
+  if (page === 'masuk') return renderLogin();
+  if (page === 'daftar') return renderRegister();
   appEl.innerHTML = '<p class="empty">Halaman tidak ditemukan. <a href="#/">Kembali ke Beranda</a></p>';
 }
 
@@ -608,5 +904,6 @@ document.getElementById('hamburger').addEventListener('click', () => {
   document.getElementById('hamburger').setAttribute('aria-expanded', open ? 'true' : 'false');
 });
 window.addEventListener('hashchange', route);
+renderAuthArea();
 updateModeBanner();
 route();
