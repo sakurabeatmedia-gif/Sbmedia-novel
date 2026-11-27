@@ -1,5 +1,5 @@
 /* ============================================================
-   SB_Media — Novel: app.js
+   Nara Novel (terbitan SB_Media): app.js
    Routing hash (#/), data lewat API perantara (Supabase Edge Function), dan semua halaman: Beranda, Jelajahi, Detail,
    Baca, Tulis, Tentang, Masuk, Daftar.
    ------------------------------------------------------------
@@ -50,7 +50,9 @@ const ICONS = {
   chevR: '<path d="m9 18 6-6-6-6"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
 };
 function icon(name, size) {
   const sz = size || 20;
@@ -177,11 +179,11 @@ function lotterySectionHtml() {
    3 slide BERTUMPUK (absolute), bergeser sendiri setiap
    5 detik (fade + geser), dots + panah + swipe sentuh. ---------- */
 const CAROUSEL_SLIDES = [
-  { img: 'assets/banners/undian.jpg', alt: 'Undian Penulis SB_Media — gadis anime berkostum festival memegang tiket undian emas',
+  { img: 'assets/banners/undian.jpg', alt: 'Undian Penulis Nara Novel — gadis anime berkostum festival memegang tiket undian emas',
     kicker: 'Undian Penulis', title: 'Menulis Bisa Menang Jutaan Rupiah',
     text: 'Undian Penulis — setiap 3 bulan. Total hadiah jutaan rupiah. Novel yang tayang otomatis ikut undian.',
     cta: 'Tulis Novelmu', href: '#/tulis', countdown: true },
-  { img: 'assets/banners/festival-menulis.jpg', alt: 'Festival Menulis SB_Media — gadis anime menulis novel di festival musim panas',
+  { img: 'assets/banners/festival-menulis.jpg', alt: 'Festival Menulis Nara Novel — gadis anime menulis novel di festival musim panas',
     kicker: 'Festival Menulis', title: 'Lomba Menulis Novel Bertema Festival',
     text: 'Tulis novel bertema festival musim panas. Karya terbaik tampil di Beranda dan dibaca ribuan pembaca.',
     cta: 'Ikut Festival Menulis', href: '#/tulis' },
@@ -204,7 +206,7 @@ function carouselHtml() {
   const dots = CAROUSEL_SLIDES.map((sl, i) =>
     '<button type="button" class="carousel-dot' + (i === 0 ? ' active' : '') + '" data-dot="' + i + '" aria-label="Banner ' + (i + 1) + ': ' + esc(sl.kicker) + '"></button>'
   ).join('');
-  return '<section class="carousel" id="eventCarousel" aria-label="Event SB_Media">' + slides +
+  return '<section class="carousel" id="eventCarousel" aria-label="Event Nara Novel">' + slides +
     '<button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Banner sebelumnya">' + icon('chevL', 26) + '</button>' +
     '<button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="Banner berikutnya">' + icon('chevR', 26) + '</button>' +
     '<div class="carousel-dots">' + dots + '</div></section>';
@@ -269,6 +271,32 @@ function saveLocal(key, val) {
    ============================================================ */
 function isValidUsername(u) { return /^[a-zA-Z0-9_]{3,}$/.test(u || ''); }
 function isValidPassword(p) { return typeof p === 'string' && p.length >= 6; }
+
+/* ---------- Mode malam / terang (disimpan di perangkat) ---------- */
+function getTheme() {
+  try { return localStorage.getItem('sbmedia_theme') === 'dark' ? 'dark' : 'light'; }
+  catch (e) { return 'light'; }
+}
+function updateThemeButtons() {
+  const dark = getTheme() === 'dark';
+  document.querySelectorAll('[data-theme-toggle]').forEach(b => {
+    b.innerHTML = icon(dark ? 'sun' : 'moon', 16) + ' ' + (dark ? 'Terang' : 'Malam');
+    b.setAttribute('aria-label', dark ? 'Ganti ke mode terang' : 'Ganti ke mode malam');
+  });
+}
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', getTheme());
+  updateThemeButtons();
+}
+function toggleTheme() {
+  const next = getTheme() === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('sbmedia_theme', next); } catch (e) { /* abaikan */ }
+  applyTheme();
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-theme-toggle]');
+  if (btn) { e.preventDefault(); toggleTheme(); }
+});
 
 function getSession() {
   try { return JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null'); }
@@ -446,6 +474,7 @@ function recCard(n) {
 }
 
 function setActiveNav(route) {
+  updateThemeButtons();
   document.querySelectorAll('[data-route]').forEach(a => {
     a.classList.toggle('active', a.getAttribute('data-route') === route);
   });
@@ -461,12 +490,31 @@ function renderAuthArea() {
   const session = getSession();
   if (!area) return;
   if (session) {
-    area.innerHTML = '<span class="nav-user" title="' + esc(session.display_name || session.username) + '">Halo, ' + esc(session.display_name || session.username) + '</span>' +
+    area.innerHTML = '<a class="nav-user" href="#/akun" title="' + esc(session.display_name || session.username) + '">Halo, ' + esc(session.display_name || session.username) + '</a>' +
       '<button class="btn-logout" type="button" id="logoutBtn">Keluar</button>';
+    updateBottomAuthLink();
     const btn = document.getElementById('logoutBtn');
     if (btn) btn.addEventListener('click', logout);
   } else {
     area.innerHTML = '<a class="btn-login" href="#/masuk">Masuk</a>';
+  }
+  updateBottomAuthLink();
+}
+
+/* Tautan Akun/Masuk di navigasi bawah ponsel mengikuti status masuk. */
+function updateBottomAuthLink() {
+  const link = document.getElementById('bottomAuthLink');
+  if (!link) return;
+  const session = getSession();
+  const label = link.querySelector('span');
+  if (session) {
+    link.setAttribute('href', '#/akun');
+    link.setAttribute('data-route', 'account');
+    if (label) label.textContent = 'Akun';
+  } else {
+    link.setAttribute('href', '#/masuk');
+    link.setAttribute('data-route', 'auth');
+    if (label) label.textContent = 'Masuk';
   }
 }
 
@@ -643,11 +691,12 @@ async function renderDetail(id) {
       '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + c.n + '.</span> ' + esc(c.title) + '</span><span>&rarr;</span></a></li>'
     ).join('') + '</ul>' +
     (isOwner ?
-      '<form class="form-card" id="addChapterForm" novalidate style="margin-top:20px"><h3>Tambah Bab ' + nextNum + '</h3>' +
+      '<form class="form-card" id="addChapterForm" novalidate style="margin-top:20px"><h3>Tambah Bab</h3>' +
       '<div id="addChapterMsg"></div>' +
-      '<div class="form-row"><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab ' + nextNum + '"></div>' +
+      '<div class="form-row two"><div><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextNum + '"><p class="hint">Kamu yang menentukan nomor babnya.</p></div>' +
+      '<div><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab"></div></div>' +
       '<div class="form-row"><label for="acContent">Isi Bab <span class="req">*</span></label><textarea id="acContent" required style="min-height:220px" placeholder="Tulis isi bab di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="acCount">0 kata</span> — minimal 1500 kata per bab.</p></div>' +
-      '<button class="btn btn-primary" type="submit">Terbitkan Bab ' + nextNum + '</button></form>'
+      '<button class="btn btn-primary" type="submit">Terbitkan Bab</button></form>'
       : '') + '</div>' +
     (recs.length ? '<h2 class="section-title">Anda Mungkin Juga Menyukai</h2><div class="novel-grid">' + recs.map(recCard).join('') + '</div>' : '') +
     '<h2 class="section-title">Ulasan Pembaca</h2>' +
@@ -719,15 +768,18 @@ async function renderDetail(id) {
     addChapterForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('addChapterMsg');
+      const numVal = parseInt(document.getElementById('acNumber').value, 10);
       const title = document.getElementById('acTitle').value.trim();
       const content = acContent.value.trim();
       const words = content.split(/\s+/).filter(Boolean).length;
       if (!title || !content) { msg.innerHTML = '<div class="form-error">Judul dan isi bab wajib diisi.</div>'; return; }
+      if (!numVal || numVal < 1) { msg.innerHTML = '<div class="form-error">Nomor bab harus angka 1 atau lebih.</div>'; return; }
+      if ((novel.chapters || []).some(c => c.n === numVal)) { msg.innerHTML = '<div class="form-error">Nomor bab ' + numVal + ' sudah dipakai. Pilih nomor lain.</div>'; return; }
       if (words < 1500) { msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + words + ' kata.</div>'; return; }
       try {
-        await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: nextNum, title: title, content: content }) });
+        await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: numVal, title: title, content: content }) });
         NOVELS_CACHE = [];
-        msg.innerHTML = '<div class="form-ok">Bab ' + nextNum + ' sudah tayang!</div>';
+        msg.innerHTML = '<div class="form-ok">Bab ' + numVal + ' sudah tayang!</div>';
         setTimeout(() => renderDetail(id), 800);
       } catch (err) {
         msg.innerHTML = '<div class="form-error">Gagal mengirim bab: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
@@ -756,10 +808,8 @@ async function renderReader(novelId, chapterId) {
   const next = idx < novel.chapters.length - 1 ? novel.chapters[idx + 1] : null;
   appEl.innerHTML =
     '<div class="reader-top"><a href="#/novel/' + esc(novel.id) + '">' + icon('chevL', 20) + ' Kembali</a>' +
-    '<h2>' + esc(novel.title) + '</h2><span class="reader-top-spacer"></span></div>' +
+    '<h2>' + esc(novel.title) + '</h2><button class="btn btn-outline btn-small reader-theme-btn" type="button" data-theme-toggle></button></div>' +
     '<article class="reader-body">' +
-    '<div class="reader-cover">' + coverHtml(novel) + '</div>' +
-    '<p class="reader-novel-title">' + esc(novel.title) + '</p>' +
     '<h1 class="reader-chapter-title">Bab ' + ch.n + ': ' + esc(ch.title) + '</h1>' +
     '<div class="reader-text">' + (content ? para(content) : '<p>Isi bab belum tersedia.</p>') + '</div></article>' +
     '<div class="reader-nav">' +
@@ -782,14 +832,14 @@ function renderWrite() {
   if (!session) {
     try { sessionStorage.setItem('sbmedia_after_login', '#/tulis'); } catch (e) { /* abaikan */ }
     appEl.innerHTML =
-      '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
+      '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke Nara Novel. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
       '<div class="login-required"><h2>Masuk dulu untuk menulis</h2>' +
       '<p>Untuk mengirim naskah, kamu perlu punya akun penulis. Daftar gratis — cukup username, nama tampilan, dan kata sandi. Nama penulis di naskahmu akan mengikuti nama akunmu.</p>' +
       '<p><a class="btn btn-primary" href="#/masuk">Masuk</a> &nbsp; <a class="btn btn-outline" href="#/daftar">Daftar Akun Penulis</a></p></div>';
     return;
   }
   appEl.innerHTML =
-    '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke SB_Media. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
+    '<div class="page-head"><h1>Tulis Novel</h1><p>Kirim naskah novelmu ke Nara Novel. Naskahmu langsung tayang di website setelah dikirim.</p></div>' +
     '<div class="lucky-box"><b>Jika beruntung, novel Anda akan diadaptasi.</b>' +
     '<p>Novel yang sudah tayang otomatis ikut Undian Penulis setiap 3 bulan. Jika novelmu terpilih, SB_Media akan mengadaptasinya dan menghubungimu lewat pengumuman resmi.</p></div>' +
     '<form class="form-card" id="writeForm" novalidate>' +
@@ -895,7 +945,7 @@ function renderLogin() {
     return;
   }
   appEl.innerHTML =
-    '<div class="page-head"><h1>Masuk</h1><p>Masuk dengan akun penulis SB_Media untuk mengirim naskah.</p></div>' +
+    '<div class="page-head"><h1>Masuk</h1><p>Masuk dengan akun penulis Nara Novel untuk mengirim naskah.</p></div>' +
     '<form class="form-card" id="loginForm" novalidate>' +
     '<div id="loginMsg"></div>' +
     '<div class="form-row"><label for="lUser">Username <span class="req">*</span></label><input id="lUser" required maxlength="40" autocomplete="username" placeholder="Username kamu"></div>' +
@@ -966,23 +1016,81 @@ function renderRegister() {
 function renderAbout() {
   setActiveNav('about');
   appEl.innerHTML =
-    '<div class="page-head"><h1>Tentang SB_Media Novel</h1><p>Tempat membaca novel pilihan dan mengirim naskah untuk penulis baru.</p></div>' +
+    '<div class="page-head"><h1>Tentang Nara Novel</h1><p>Tempat membaca novel pilihan dan mengirim naskah untuk penulis baru.</p></div>' +
     lotterySectionHtml() +
     '<div class="about-grid" style="margin-top:20px">' +
-    '<div class="about-card"><h2>Apa itu SB_Media Novel?</h2><p>SB_Media adalah penerbit dan rumah kreatif dari Batam yang membuka pintu bagi penulis novel baru melalui website ini.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
+    '<div class="about-card"><h2>Apa itu Nara Novel?</h2><p>Nara Novel adalah platform baca dan tulis novel terbitan SB_Media, penerbit dan rumah kreatif dari Batam yang membuka pintu bagi penulis novel baru.</p><p>Semua novel di sini bisa dibaca gratis. Penulis bisa mengirim naskahnya, pembaca bisa memberi ulasan, dan naskah yang bagus mendapat kesempatan diadaptasi.</p></div>' +
     '<div class="about-card"><h2>Cara Kerja</h2><ol class="steps">' +
     '<li><strong>Daftar.</strong> Buat akun penulis: username, nama tampilan, dan kata sandi.</li>' +
     '<li><strong>Tulis.</strong> Isi formulir Tulis Novel: judul, genre, sinopsis, dan bab pertama. Nama penulis terisi otomatis dari akunmu.</li>' +
-    '<li><strong>Kurasi.</strong> Tim SB_Media memeriksa naskah yang masuk. Naskah yang lolos tampil di website.</li>' +
+    '<li><strong>Langsung tayang.</strong> Naskahmu langsung tampil di website setelah dikirim — tidak ada antrean kurasi.</li>' +
     '<li><strong>Dibaca &amp; diulas.</strong> Pengunjung membaca naskahmu dan memberi rating serta ulasan. Jumlah pembaca dan ulasan menjadi sinyal naskah mana yang bagus.</li>' +
     '<li><strong>Jika beruntung, novel Anda akan diadaptasi.</strong> Penulis terpilih diumumkan lewat pengumuman resmi SB_Media.</li>' +
     '</ol></div>' +
     '<div class="about-card"><h2>Untuk Penulis</h2><p>Kirim bab pertama dan sinopsis yang kuat — kamu tidak perlu menunggu novelmu selesai untuk mengirim. Pastikan naskahmu karya orisinalmu sendiri. Novel yang tayang otomatis ikut Undian Penulis setiap 3 bulan.</p></div>' +
-    '<div class="about-card"><h2>Festival Menulis</h2><p>Festival Menulis adalah lomba menulis novel bertema festival yang diadakan SB_Media. Kirim novel bertema festival musim panas — karya terbaik tampil di Beranda dan dibaca ribuan pembaca.</p><p><a href="#/tulis">Ikut Festival Menulis</a></p></div>' +
-    '<div class="about-card"><h2>Novel Terpopuler Bulan Ini</h2><p>Setiap bulan, SB_Media menyusun peringkat novel paling banyak dibaca dan diulas di website ini. Peringkat dihitung dari jumlah pembaca dan ulasan selama bulan berjalan.</p><p><a href="#/jelajahi">Lihat novel terpopuler</a></p></div>' +
+    '<div class="about-card"><h2>Festival Menulis</h2><p>Festival Menulis adalah lomba menulis novel bertema festival yang diadakan Nara Novel. Kirim novel bertema festival musim panas — karya terbaik tampil di Beranda dan dibaca ribuan pembaca.</p><p><a href="#/tulis">Ikut Festival Menulis</a></p></div>' +
+    '<div class="about-card"><h2>Novel Terpopuler Bulan Ini</h2><p>Setiap bulan, Nara Novel menyusun peringkat novel paling banyak dibaca dan diulas di website ini. Peringkat dihitung dari jumlah pembaca dan ulasan selama bulan berjalan.</p><p><a href="#/jelajahi">Lihat novel terpopuler</a></p></div>' +
     '<div class="about-card"><h2>Untuk Pembaca</h2><p>Baca novel gratis, beri rating bintang 1–5 dan ulasan jujurmu. Ulasanmu membantu penulis berkembang dan membantu SB_Media memilih naskah yang layak diadaptasi.</p></div>' +
     '</div>' +
     '<div class="anti-fraud" style="margin-top:20px"><b>' + icon('alert', 16) + ' Waspada penipuan.</b> Kontak resmi SB_Media hanya melalui email <strong>sakurabeatmedia@gmail.com</strong>. Jika ada yang menghubungi dan mengatasnamakan SB_Media dari alamat lain, itu bukan dari kami.</div>';
+}
+
+/* ---------- Halaman: Tambah Bab (dari Akun / Novel Saya) ----------
+   Tanpa sinopsis dan tanpa sampul — keduanya sudah ada dari tahap
+   awal. Nomor bab ditentukan penulis sendiri. ---------- */
+async function renderAddChapter(novelId) {
+  setActiveNav('write');
+  const session = getSession();
+  if (!session) {
+    try { sessionStorage.setItem('sbmedia_after_login', '#/tambah-bab/' + novelId); } catch (e) { /* abaikan */ }
+    location.hash = '#/masuk';
+    return;
+  }
+  const novels = NOVELS_CACHE.length ? NOVELS_CACHE : await fetchNovels();
+  NOVELS_CACHE = novels;
+  const novel = novels.find(n => String(n.id) === String(novelId));
+  if (!novel) { appEl.innerHTML = '<p class="empty">Novel tidak ditemukan. <a href="#/akun">Kembali ke Akun Saya</a></p>'; return; }
+  if (!novel.author_id || String(session.author_id) !== String(novel.author_id)) {
+    appEl.innerHTML = '<p class="empty">Hanya pemilik novel yang bisa menambah bab.</p>';
+    return;
+  }
+  const nextNum = (novel.chapters || []).reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
+  appEl.innerHTML =
+    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Tambah Bab</b></nav>' +
+    '<div class="page-head"><h1>Tambah Bab — ' + esc(novel.title) + '</h1><p>Sinopsis dan sampul sudah ada dari tahap awal, jadi di sini cukup tulis bab barunya.</p></div>' +
+    '<form class="form-card" id="addChapterForm" novalidate>' +
+    '<div id="addChapterMsg"></div>' +
+    '<div class="form-row two"><div><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextNum + '"><p class="hint">Kamu yang menentukan nomor babnya.</p></div>' +
+    '<div><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab"></div></div>' +
+    '<div class="form-row"><label for="acContent">Isi Bab <span class="req">*</span></label><textarea id="acContent" required style="min-height:260px" placeholder="Tulis isi bab di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="acCount">0 kata</span> — minimal 1500 kata per bab.</p></div>' +
+    '<button class="btn btn-primary" type="submit">Terbitkan Bab</button></form>';
+  const acContent = document.getElementById('acContent');
+  const acCount = document.getElementById('acCount');
+  if (acContent && acCount) {
+    acContent.addEventListener('input', () => {
+      acCount.textContent = acContent.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
+    });
+  }
+  document.getElementById('addChapterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('addChapterMsg');
+    const numVal = parseInt(document.getElementById('acNumber').value, 10);
+    const title = document.getElementById('acTitle').value.trim();
+    const content = acContent.value.trim();
+    const words = content.split(/\s+/).filter(Boolean).length;
+    if (!title || !content) { msg.innerHTML = '<div class="form-error">Judul dan isi bab wajib diisi.</div>'; return; }
+    if (!numVal || numVal < 1) { msg.innerHTML = '<div class="form-error">Nomor bab harus angka 1 atau lebih.</div>'; return; }
+    if ((novel.chapters || []).some(c => c.n === numVal)) { msg.innerHTML = '<div class="form-error">Nomor bab ' + numVal + ' sudah dipakai. Pilih nomor lain.</div>'; return; }
+    if (words < 1500) { msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + words + ' kata.</div>'; return; }
+    try {
+      await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: numVal, title: title, content: content }) });
+      NOVELS_CACHE = [];
+      msg.innerHTML = '<div class="form-ok">Bab ' + numVal + ' sudah tayang!</div>';
+      setTimeout(() => { location.hash = '#/novel/' + novel.id; }, 800);
+    } catch (err) {
+      msg.innerHTML = '<div class="form-error">Gagal mengirim bab: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
+    }
+  });
 }
 
 /* ---------- Router ---------- */
@@ -1004,6 +1112,7 @@ function route() {
   if (page === 'novel' && parts[1]) return renderDetail(decodeURIComponent(parts[1]));
   if (page === 'baca' && parts[1] && parts[2]) return renderReader(decodeURIComponent(parts[1]), decodeURIComponent(parts[2]));
   if (page === 'tulis') return renderWrite();
+  if (page === 'tambah-bab' && parts[1]) return renderAddChapter(decodeURIComponent(parts[1]));
   if (page === 'tentang') return renderAbout();
   if (page === 'masuk') return renderLogin();
   if (page === 'daftar') return renderRegister();
@@ -1035,5 +1144,6 @@ if (searchToggle) searchToggle.addEventListener('click', () => {
   if (open) document.getElementById('headerSearchInput').focus();
 });
 window.addEventListener('hashchange', route);
+applyTheme();
 renderAuthArea();
 route();

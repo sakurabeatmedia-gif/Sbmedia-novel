@@ -1,9 +1,9 @@
-# SB_Media — Novel: Baca & Tulis Novel
+# Nara Novel — Baca & Tulis Novel (terbitan SB_Media)
 
-Website untuk membaca dan menulis novel dari SB_Media. Pengunjung bisa
+Website untuk membaca dan menulis novel, terbitan SB_Media. Pengunjung bisa
 membaca novel, memberi ulasan dan rating bintang, serta mengirim naskah
 novelnya sendiri. Jika beruntung, novel yang terpilih akan diadaptasi
-oleh SB_Media. Ada juga **Undian Penulis SB_Media** setiap 3 bulan
+oleh SB_Media. Ada juga **Undian Penulis Nara Novel** setiap 3 bulan
 sekali, dengan total hadiah jutaan rupiah.
 
 **Situs ini tidak memakai sistem koin atau royalti.** Membaca dan
@@ -207,7 +207,7 @@ Penulis bisa mengunggah sampulnya sendiri di formulir Tulis Novel:
    sakurabeatmedia@gmail.com** — waspada penipuan yang mengatasnamakan
    SB_Media dari alamat lain.
 
-## Undian Penulis SB_Media
+## Undian Penulis Nara Novel
 
 Undian Penulis — Setiap 3 bulan. Total hadiah jutaan rupiah. Novel yang
 tayang otomatis ikut undian. Pemenang diumumkan di website ini.

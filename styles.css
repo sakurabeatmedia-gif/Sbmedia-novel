@@ -1,5 +1,5 @@
 /* ============================================================
-   SB_Media — Novel: styles.css
+   Nara Novel (terbitan SB_Media): styles.css
    UI MENIRU WEB NOVEL SUNGGUHAN (Wattpad, NovelToon,
    WebNovel, Fizzo):
    - Header PUTIH, logo kiri, menu teks di tengah, kotak cari,
@@ -422,10 +422,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 40px 48px; max-width: 720px; margin: 0 auto;
 }
-.reader-cover { width: 150px; margin: 0 auto 20px; }
-.reader-cover .cover { height: 200px; }
-.reader-novel-title { text-align: center; font-size: 1.25rem; font-weight: 800; margin: 0 0 4px; }
-.reader-chapter-title { text-align: center; font-size: 1.5rem; margin: 0 0 28px; }
+.reader-chapter-title { text-align: left; font-size: 1.3rem; margin: 0 0 20px; }
 .reader-text { font-size: 1.12rem; line-height: 1.9; }
 .reader-text p { margin: 0 0 1.2em; }
 .reader-nav { display: flex; justify-content: space-between; gap: 12px; margin: 24px auto 0; max-width: 720px; }
@@ -661,3 +658,62 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
   .genre-grid { grid-template-columns: repeat(3, 1fr); }
   .trend-card { flex-basis: calc((100% - 4 * 16px) / 5); }
 }
+
+/* ---------- Tombol tema di halaman baca ---------- */
+.reader-theme-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* ============================================================
+   MODE MALAM — aktif saat <html data-theme="dark">
+   Menimpa variabel warna + latar putih yang ditulis langsung.
+   ============================================================ */
+[data-theme="dark"] {
+  --bg: #121216;
+  --surface: #1c1c22;
+  --ink: #f3f4f6;
+  --muted: #9ca3af;
+  --line: #2e2e38;
+  --amber-bg: #3a2f0b;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, .55);
+}
+[data-theme="dark"] .site-header,
+[data-theme="dark"] .site-footer,
+[data-theme="dark"] .bottom-nav,
+[data-theme="dark"] .main-nav,
+[data-theme="dark"] .header-search,
+[data-theme="dark"] .btn-outline,
+[data-theme="dark"] .btn-logout,
+[data-theme="dark"] .chip,
+[data-theme="dark"] .search-bar input,
+[data-theme="dark"] .status-select,
+[data-theme="dark"] .trend-nav button,
+[data-theme="dark"] .form-row input,
+[data-theme="dark"] .form-row select,
+[data-theme="dark"] .form-row textarea,
+[data-theme="dark"] .review-form input,
+[data-theme="dark"] .review-form textarea,
+[data-theme="dark"] .review-form select {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"] .header-search input { background: transparent; }
+[data-theme="dark"] .header-search:focus-within { background: var(--surface); }
+[data-theme="dark"] .main-nav a:hover,
+[data-theme="dark"] .chapter-list a:hover { background: rgba(224, 33, 138, .16); }
+[data-theme="dark"] .main-nav a.active { color: #f472b6; }
+[data-theme="dark"] .btn-dark { background: #f3f4f6; color: #121216; }
+[data-theme="dark"] .btn-dark:hover { background: #d1d5db; }
+[data-theme="dark"] .lottery-card { background: #2a1622; border-color: #4a2b3a; }
+[data-theme="dark"] .lucky-box { background: #2a1622; border-color: var(--brand); }
+[data-theme="dark"] .lucky-box b { color: #f0abfc; }
+[data-theme="dark"] .lucky-box p { color: #d1d5db; }
+[data-theme="dark"] .error-box { background: #3a1d1d; color: #fca5a5; border-color: #7f1d1d; }
+[data-theme="dark"] .form-error { background: #3a1d1d; color: #fca5a5; border-color: #7f1d1d; }
+[data-theme="dark"] .form-ok { background: #14532d; color: #bbf7d0; border-color: #166534; }
+[data-theme="dark"] .anti-fraud { background: #2a1622; border-color: #4a2b3a; color: var(--ink); }
+[data-theme="dark"] .badge-genre,
+[data-theme="dark"] .g-lainnya { background: #2e2e38; color: #d1d5db; }
+[data-theme="dark"] .stars .star-off { color: #4b5563; }
+[data-theme="dark"] .cover { color: #fff; }
+[data-theme="dark"] .bottom-nav a.active { background: rgba(224, 33, 138, .16); }
