@@ -105,15 +105,6 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .hamburger { display: none; }
 .hamburger svg, .search-toggle svg { display: block; }
 
-/* ---------- Banner status ---------- */
-.status-banner {
-  background: var(--amber-bg); color: #6d4c00; text-align: center;
-  font-size: .9rem; padding: 8px 16px; border-bottom: 1px solid #ecd27f;
-}
-.status-banner.live { background: #e2f3e8; color: var(--green); border-bottom-color: #a8d8b9; }
-.status-banner.error { background: #fde8e8; color: #8c1d1d; border-bottom-color: #f3b8b8; }
-.status-banner a { font-weight: 700; color: inherit; }
-
 /* ---------- Tombol ---------- */
 .btn {
   display: inline-block; padding: 11px 22px; border-radius: 999px;
@@ -152,7 +143,6 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
 .stars .star-on { color: var(--gold); display: inline-flex; }
 .stars .star-off { color: #d8d2c6; display: inline-flex; }
 .meta-reads { display: inline-flex; align-items: center; gap: 4px; }
-.status-banner .ic { vertical-align: -3px; margin-right: 4px; }
 .anti-fraud .ic { vertical-align: -3px; margin-right: 2px; color: var(--brand-dark); }
 
 /* ---------- Carousel banner (NovelToon: slide tengah besar) ----------
@@ -160,7 +150,7 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
    mengintip lebih kecil dan pudar di kiri/kanan. ---------- */
 .carousel {
   position: relative; overflow: hidden; border-radius: 16px;
-  aspect-ratio: 21 / 9; margin-bottom: 8px; background: #1c0533;
+  aspect-ratio: 16 / 9; margin-bottom: 8px; background: #1c0533;
   touch-action: pan-y;
 }
 .carousel-slide {
@@ -538,8 +528,8 @@ input, select, textarea { font-family: inherit; font-size: 1rem; }
   .page-head h1 { font-size: 1.55rem; }
   .section-head h2 { font-size: 1.2rem; }
 
-  /* Carousel ponsel: rasio 16:10, teks lebih kecil */
-  .carousel { aspect-ratio: 16 / 10; border-radius: 12px; }
+  /* Carousel ponsel: rasio 16:9, gambar tampil utuh */
+  .carousel { aspect-ratio: 16 / 9; border-radius: 12px; }
   .carousel-caption { padding: 16px 18px; max-width: 100%; right: 0; }
   .carousel-caption h2 { font-size: 1.15rem; margin-bottom: 6px; }
   .carousel-caption p { font-size: .85rem; margin-bottom: 10px; }

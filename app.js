@@ -24,7 +24,6 @@
 /* ---------- Util ---------- */
 const $ = (sel, el) => (el || document).querySelector(sel);
 const appEl = document.getElementById('app');
-const statusBanner = document.getElementById('statusBanner');
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -314,7 +313,6 @@ function logout() {
 async function fetchNovels() {
   if (!isApiMode()) {
     apiError = 'API belum tersambung. Isi apiBase di config.js dengan URL Edge Function (lihat README).';
-    updateStatusBanner();
     return [];
   }
   try {
@@ -322,7 +320,6 @@ async function fetchNovels() {
     return await apiRequest('/api/novels');
   } catch (e) {
     apiError = e.message || 'Tidak bisa menghubungi server API.';
-    updateStatusBanner();
     return [];
   }
 }
@@ -473,24 +470,9 @@ function renderAuthArea() {
   }
 }
 
-function updateStatusBanner() {
-  if (!statusBanner) return;
-  if (!isApiMode()) {
-    statusBanner.className = 'status-banner';
-    statusBanner.innerHTML = icon('alert', 16) + ' API belum tersambung — situs membutuhkan API Edge Function untuk menampilkan novel. Isi apiBase di config.js (lihat README).';
-  } else if (apiError) {
-    statusBanner.className = 'status-banner error';
-    statusBanner.innerHTML = icon('alert', 16) + ' Gagal terhubung ke server API: ' + esc(apiError) + ' Periksa alamat API di config.js dan status Edge Function, lalu muat ulang halaman.';
-  } else {
-    statusBanner.className = 'status-banner live';
-    statusBanner.innerHTML = icon('check', 16) + ' Terhubung ke API SB_Media — menampilkan data sungguhan.';
-  }
-}
-
 function apiErrorBox() {
   if (!apiError) return '';
-  return '<div class="error-box"><strong>Gagal memuat data dari server API.</strong><br>' + esc(apiError) +
-    '<br>Periksa alamat API di config.js dan pastikan Edge Function sudah di-deploy dan secrets-nya sudah diatur. Novel tidak ditampilkan selama API tidak bisa dihubungi.</div>';
+  return '<div class="error-box"><strong>Gagal memuat data.</strong><br>Periksa koneksi internetmu, lalu muat ulang halaman.</div>';
 }
 
 function afterLoginTarget() {
@@ -1002,5 +984,4 @@ if (searchToggle) searchToggle.addEventListener('click', () => {
 });
 window.addEventListener('hashchange', route);
 renderAuthArea();
-updateStatusBanner();
 route();
