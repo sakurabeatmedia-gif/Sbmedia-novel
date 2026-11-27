@@ -1137,7 +1137,7 @@ async function renderEditNovel(novelId) {
     '<div class="form-row two"><div><label for="enGenre">Genre <span class="req">*</span></label><select id="enGenre">' +
       genreOpts.map(g => '<option' + (g === novel.genre ? ' selected' : '') + '>' + g + '</option>').join('') + '</select></div>' +
     '<div><label for="enStatus">Status <span class="req">*</span></label><select id="enStatus">' +
-      ['Berlanjut', 'Selesai'].map(s => '<option' + (s === novel.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div>' +
+      ['Berlanjut', 'Tamat'].map(s => '<option' + (s === novel.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div></div>' +
     '<div class="form-row"><label for="enSynopsis">Sinopsis <span class="req">*</span></label><textarea id="enSynopsis" required maxlength="1000" style="min-height:140px">' + esc(novel.synopsis) + '</textarea></div>' +
     '<div class="form-row"><label for="enCover">Sampul Novel</label>' +
     (novel.cover_url ? '<div class="cover-preview" id="coverCurrent"><img src="' + esc(novel.cover_url) + '" alt="Sampul saat ini" style="max-width:160px;border-radius:10px"><p class="hint">Sampul saat ini. Unggah sampul baru untuk menggantinya, atau tekan Hapus sampul.</p><button class="btn btn-outline btn-small" type="button" id="coverRemoveBtn">Hapus sampul</button></div>' : '<p class="hint">Belum ada sampul. Unggah sampul baru di bawah ini.</p>') +

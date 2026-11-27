@@ -408,10 +408,10 @@ async function handler(request: Request): Promise<Response> {
       }
       if (body.novel_status !== undefined) {
         const st = String(body.novel_status);
-        if (st !== "Berlanjut" && st !== "Selesai") {
+        if (st !== "Berlanjut" && st !== "Tamat") {
           return badRequest(
             origin,
-            "Status novel harus Berlanjut atau Selesai.",
+            "Status novel harus Berlanjut atau Tamat.",
           );
         }
         patch.novel_status = st;
