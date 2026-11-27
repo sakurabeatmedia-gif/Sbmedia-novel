@@ -343,6 +343,12 @@ async function handler(request: Request): Promise<Response> {
           "Judul, nama penulis, genre, dan sinopsis wajib diisi.",
         );
       }
+      if (!body.author_id) {
+        return badRequest(
+          origin,
+          "Sesi tidak valid. Keluar lalu masuk lagi, kemudian kirim ulang.",
+        );
+      }
       const rows = await sbJson("novels", {
         method: "POST",
         body: JSON.stringify({
@@ -651,6 +657,7 @@ async function handler(request: Request): Promise<Response> {
           display_name: author
             ? author.display_name
             : String(body.display_name).trim(),
+          author_id: author ? author.id : null,
           token: "sess_" + randomHex(24),
         },
         201,

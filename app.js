@@ -299,8 +299,15 @@ document.addEventListener('click', (e) => {
 });
 
 function getSession() {
-  try { return JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null'); }
-  catch (e) { return null; }
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null');
+    /* Sesi lama yang tersimpan tanpa author_id (dari pendaftaran
+       sebelum register mengembalikan author_id) dianggap belum
+       masuk — pemiliknya harus masuk lagi sekali supaya akunnya
+       terhubung ke novelnya. */
+    if (s && !s.author_id) return null;
+    return s;
+  } catch (e) { return null; }
 }
 function saveSession(s) { saveLocal(LS_SESSION_KEY, s); }
 function clearSession() { try { localStorage.removeItem(LS_SESSION_KEY); } catch (e) { /* abaikan */ } }
