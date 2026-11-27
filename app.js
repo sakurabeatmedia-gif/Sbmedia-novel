@@ -238,20 +238,6 @@ function initCarousel() {
   restart();
 }
 
-/* ---------- Kartu Event (Beranda) ---------- */
-function eventCardsHtml() {
-  const events = [
-    { img: 'assets/banners/undian.jpg', alt: 'Undian Penulis', title: 'Undian Penulis', text: 'Setiap 3 bulan, total hadiah jutaan rupiah. Novel yang tayang otomatis ikut undian.', cta: 'Lihat Syarat Undian', href: '#/tentang' },
-    { img: 'assets/banners/festival-menulis.jpg', alt: 'Festival Menulis', title: 'Festival Menulis', text: 'Lomba menulis novel bertema festival. Karya terbaik tampil di Beranda.', cta: 'Ikut Festival Menulis', href: '#/tulis' },
-    { img: 'assets/banners/novel-populer.jpg', alt: 'Novel Terpopuler Bulan Ini', title: 'Novel Terpopuler Bulan Ini', text: 'Peringkat novel paling banyak dibaca dan diulas pembaca bulan ini.', cta: 'Lihat Peringkat', href: '#/jelajahi' }
-  ];
-  return '<div class="event-grid">' + events.map(ev =>
-    '<article class="event-card"><a href="' + ev.href + '"><img src="' + ev.img + '" alt="' + esc(ev.alt) + '" loading="lazy">' +
-    '<div class="event-body"><h3>' + esc(ev.title) + '</h3><p>' + esc(ev.text) + '</p>' +
-    '<span class="event-link">' + esc(ev.cta) + ' &rarr;</span></div></a></article>'
-  ).join('') + '</div>';
-}
-
 /* ============================================================
    DATA DEMO — 6 novel contoh (tampil saat Supabase belum
    disambungkan). Setiap novel: 3 bab berisi teks sungguhan
@@ -645,36 +631,14 @@ async function renderHome() {
   const sorted = [...novels].sort((a, b) => (b.reads || 0) - (a.reads || 0));
   const popular = sorted.slice(0, 4);
   const newest = [...novels].sort((a, b) => (b.id || '').localeCompare(a.id || '')).slice(0, 4);
-  const totalReads = novels.reduce((a, n) => a + (n.reads || 0), 0);
-  const totalReviews = novels.reduce((a, n) => a + ((n.reviews || []).length), 0);
-  const totalAuthors = new Set(novels.map(n => n.author)).size;
   appEl.innerHTML =
     carouselHtml() +
     apiErrorBox() +
-    '<div class="home-stats">' +
-    '<div class="stat-card"><b>' + fmtNum(novels.length) + '</b><span>Novel Tayang</span></div>' +
-    '<div class="stat-card"><b>' + fmtNum(totalAuthors) + '</b><span>Penulis</span></div>' +
-    '<div class="stat-card"><b>' + fmtNum(totalReads) + '</b><span>Kali Dibaca</span></div>' +
-    '<div class="stat-card"><b>' + fmtNum(totalReviews) + '</b><span>Ulasan Pembaca</span></div>' +
-    '</div>' +
-    '<h2 class="section-title">Event SB_Media</h2>' +
-    '<p class="section-sub">Tiga event yang sedang berjalan — undian, lomba menulis, dan peringkat novel terpopuler.</p>' +
-    eventCardsHtml() +
     '<h2 class="section-title">Paling Banyak Dibaca</h2>' +
     (popular.length ? '<div class="novel-grid">' + popular.map(novelCard).join('') + '</div>' : '<p class="empty">Belum ada novel yang tampil.</p>') +
     '<h2 class="section-title">Terbaru</h2>' +
-    '<p class="section-sub">Karya terbaru yang lolos kurasi dan sudah bisa dibaca.</p>' +
     (newest.length ? '<div class="novel-grid">' + newest.map(novelCard).join('') + '</div>' : '') +
-    '<p style="text-align:center;margin-top:28px"><a class="btn btn-dark" href="#/jelajahi">Lihat Semua Novel &rarr;</a></p>' +
-    '<h2 class="section-title">Kenapa Menulis di Sini?</h2>' +
-    '<p class="section-sub">Bukan sekadar tempat menyimpan naskah — SB_Media memberi jalan bagi penulis baru untuk dibaca dan dikenal.</p>' +
-    '<div class="why-grid">' +
-    '<div class="why-card"><div class="why-icon">' + icon('book', 28) + '</div><h3>Gratis, Tanpa Biaya</h3><p>Membaca dan mengirim naskah tidak dipungut biaya apa pun. Tidak ada pembayaran tersembunyi.</p></div>' +
-    '<div class="why-card"><div class="why-icon">' + icon('spark', 28) + '</div><h3>Kesempatan Diadaptasi</h3><p>Naskah terpilih berkesempatan diadaptasi oleh SB_Media. Jika beruntung, novel Anda akan diadaptasi.</p></div>' +
-    '<div class="why-card"><div class="why-icon">' + icon('trophy', 28) + '</div><h3>Undian Tiap 3 Bulan</h3><p>Undian Penulis SB_Media setiap 3 bulan sekali, total hadiah jutaan rupiah untuk penulis yang novelnya tayang.</p></div>' +
-    '<div class="why-card"><div class="why-icon">' + icon('chat', 28) + '</div><h3>Dibaca &amp; Diulas</h3><p>Pembaca memberi rating dan ulasan jujur — sinyal nyata naskah mana yang paling disukai.</p></div>' +
-    '</div>' +
-    lotterySectionHtml();
+    '<p style="text-align:center;margin-top:28px"><a class="btn btn-dark" href="#/jelajahi">Lihat Semua Novel &rarr;</a></p>';
   initCarousel();
 }
 
