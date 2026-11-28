@@ -92,7 +92,7 @@ let currentGenreFilter="";
 let currentNovel=null,currentChapter=0;
 let draftBagian=JSON.parse(localStorage.getItem("nara_draft_bagian")||"[]");
 let draftDetail=JSON.parse(localStorage.getItem("nara_draft_detail")||"null");
-let bannerIdx=0,bannerTimer=null;
+let bannerIdx=0,bannerTimer=null,bannerCount=4;
 let coverFile=null;
 let editingNovelId=null,managingNovelId=null,managingNovel=null,editingChapterId=null,editCoverFile=null;
 let lastReadNovelId="";
@@ -140,9 +140,31 @@ function prevChapter(){if(currentChapter>0)openReader(currentChapter-1);else toa
 async function toggleBookmark(id){if(!currentUser||!currentAuthorId){openModal("loginModal");toast("Masuk dulu untuk bookmark.");return}try{let r=await apiRequest("/api/bookmarks/toggle",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:id})});bookmarks=r.bookmarked?[...bookmarks,id]:bookmarks.filter(x=>x!==id);toast(r.bookmarked?"Bookmark ditambahkan ✓":"Bookmark dihapus.");renderAll()}catch(e){toast("Gagal memperbarui bookmark: "+e.message)}}
 async function toggleLike(id){if(!currentUser||!currentAuthorId){openModal("loginModal");return}try{let r=await apiRequest("/api/likes/toggle",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:id})});likes=r.liked?[...likes,id]:likes.filter(x=>x!==id);toast(r.liked?"Terima kasih ❤":"Like dihapus.")}catch(e){toast("Gagal memperbarui like: "+e.message)}}
 async function addComment(){if(!currentUser||!currentAuthorId){openModal("loginModal");toast("Masuk dulu untuk komentar.");return}let v=document.getElementById("commentInput").value.trim();if(!v)return;try{await apiRequest("/api/comments",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:currentNovel.id,content:v})});document.getElementById("commentInput").value="";toast("Komentar terkirim ✓");renderComments(currentNovel.id)}catch(e){toast("Gagal mengirim komentar: "+e.message)}}
-function renderDots(){document.getElementById('bannerDots').innerHTML=[0,1,2,3].map(i=>'<button class="'+(i===bannerIdx?'on':'')+'" onclick="goBanner('+i+')"></button>').join('')}
+async function loadSiteBanners(){
+  try{
+    let r=await fetch(API_BASE+"/banners");if(!r.ok)return;
+    let list=await r.json();if(!Array.isArray(list)||!list.length)return;
+    let track=document.getElementById('bannerTrack');if(!track)return;
+    track.innerHTML=list.map(b=>'<div class="slide"><img src="'+escHtml(b.image_url)+'" alt=""><div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+b.btn1_target+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+b.btn2_target+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>').join('');
+    bannerCount=list.length;bannerIdx=0;goBanner(0);startBanner();
+  }catch(e){/* banner bawaan tetap tampil */}
+}
+async function loadSiteEvents(){
+  try{
+    let r=await fetch(API_BASE+"/events");if(!r.ok)return;
+    let list=await r.json();if(!Array.isArray(list)||!list.length)return;
+    let page=document.getElementById('page-event');if(!page)return;
+    let info=page.querySelector('.info');if(!info)return;
+    let main=list[0],rest=list.slice(1);
+    let html='<h3>'+escHtml(main.title)+'</h3>';
+    String(main.body||'').split(/\n\s*\n/).forEach(p=>{if(p.trim())html+='<p>'+escHtml(p.trim()).replace(/\n/g,'<br>')+'</p>'});
+    if(rest.length)html+='<p>Event lain: '+rest.map(e=>escHtml(e.title)).join(', ')+'.</p>';
+    info.innerHTML=html;
+  }catch(e){/* event bawaan tetap tampil */}
+}
+function renderDots(){document.getElementById('bannerDots').innerHTML=Array.from({length:bannerCount},(_,i)=>i).map(i=>'<button class="'+(i===bannerIdx?'on':'')+'" onclick="goBanner('+i+')"></button>').join('')}
 function goBanner(i){bannerIdx=i;document.getElementById('bannerTrack').style.transform='translateX(-'+(bannerIdx*100)+'%)';renderDots()}
-function moveBanner(d){goBanner((bannerIdx+d+4)%4)}function startBanner(){clearInterval(bannerTimer);bannerTimer=setInterval(()=>moveBanner(1),4000)}
+function moveBanner(d){goBanner((bannerIdx+d+bannerCount)%bannerCount)}function startBanner(){clearInterval(bannerTimer);bannerTimer=setInterval(()=>moveBanner(1),4000)}
 document.getElementById('banner')?.addEventListener('mouseenter',()=>clearInterval(bannerTimer));document.getElementById('banner')?.addEventListener('mouseleave',startBanner);
 function updateLoginUI(){let btn=document.getElementById("loginBtn");if(currentUser){btn.textContent="👤 "+currentUser;btn.onclick=()=>go("akun");document.getElementById("akunGuest").classList.add("hidden");document.getElementById("akunUser").classList.remove("hidden");document.getElementById("accNama").value=currentUser;document.getElementById("accBio").value=currentBio;let fp=document.getElementById("fPenulis");if(fp&&!fp.value)fp.value=currentUser}else{btn.textContent="Masuk";btn.onclick=()=>openModal("loginModal");document.getElementById("akunGuest").classList.remove("hidden");document.getElementById("akunUser").classList.add("hidden")}}
 async function doRegister(){let n=document.getElementById("loginNama").value.trim();let p=document.getElementById("loginPass").value;if(!n||!p){toast("Isi Nama dan Kata Sandi dulu.");return}if(p.length<6){toast("Kata sandi minimal 6 karakter.");return}try{let sess=await apiRequest("/api/auth/register",{method:"POST",body:JSON.stringify({username:slugUsername(n),display_name:n,password:p,password_confirm:p})});saveSession(sess);closeModal("loginModal");toast("Akun dibuat! Selamat datang, "+sess.display_name);await loadMyLists();refreshMyNovels();renderAll()}catch(e){toast(e.message)}}
@@ -162,7 +184,7 @@ async function publishNovel(){if(!currentUser||!currentAuthorId){openModal("logi
 async function showLib(type,el){if(currentAuthorId){if(type==='bookmark')await loadMyLists();if(type==='karya')await fetchNovels()}document.querySelectorAll('#page-perpustakaan .chip').forEach(c=>c.classList.remove('on'));if(el)el.classList.add('on');let box=document.getElementById('libContent');if(type==='bookmark'){let list=allNovels().filter(n=>bookmarks.includes(n.id));box.innerHTML=list.length?'<div class="grid">'+list.map(cardHTML).join('')+'</div>':'<p style="color:var(--muted)">Belum ada bookmark.</p>'}if(type==='karya'){box.innerHTML=userNovels.length?'<div class="grid">'+userNovels.map(cardHTML).join('')+'</div>':'<p style="color:var(--muted)">Belum ada karya.</p>'}if(type==='riwayat'){box.innerHTML=history.length?history.map(h=>'<div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px">📖 '+h.title+' • '+h.at+'</div>').join(''):'<p style="color:var(--muted)">Belum ada riwayat.</p>'}if(type==='draf'){box.innerHTML=draftBagian.length?draftBagian.map(b=>'<div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px"><b>'+b.title+'</b></div>').join('')+'<button class="btn btn-p" onclick="go(\'tulis\')">Lanjutkan →</button>':'<p style="color:var(--muted)">Tidak ada draf.</p>'}}
 let fontSize=17;function changeFontSize(d=1){fontSize=Math.max(13,Math.min(24,fontSize+d));let el=document.getElementById('readerText');if(el)el.style.fontSize=fontSize+'px';document.getElementById('fontLabel').textContent=fontSize<=14?'Kecil':fontSize<=18?'Sedang':'Besar'}
 if(draftDetail){document.getElementById('fJudul').value=draftDetail.judul||'';document.getElementById('fPenulis').value=draftDetail.penulis||currentUser||'';document.getElementById('fGenre').value=draftDetail.genre||'';document.getElementById('fSinopsis').value=draftDetail.sinopsis||'';if(draftDetail.cover){document.getElementById('coverPreview').src=draftDetail.cover;document.getElementById('coverPreview').style.display='block'}updateGenrePreview()}
-fetchNovels();if(currentAuthorId){loadMyLists().then(()=>{renderAll();showLib('bookmark')})}renderDots();goBanner(0);startBanner();showLib('bookmark');
+fetchNovels();if(currentAuthorId){loadMyLists().then(()=>{renderAll();showLib('bookmark')})}loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}))
 </script>
 </body>

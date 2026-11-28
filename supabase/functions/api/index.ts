@@ -57,6 +57,25 @@
      GET  /api/likes?author_id=..     daftar like penulis
      POST /api/likes/toggle           tambah/hapus like
      POST /api/reads/:id              tambah hitungan baca
+     GET  /api/banners                 daftar banner aktif (publik)
+     GET  /api/events                  daftar event aktif (publik)
+     GET  /api/admin/check             cek apakah akun ini admin CMS
+     GET  /api/admin/authors           daftar semua penulis (admin)
+     PATCH /api/admin/authors/:id      edit nama/bio penulis (admin)
+     DELETE /api/admin/authors/:id     hapus penulis (admin; novelnya tetap ada)
+     PATCH /api/admin/novels/:id       edit novel siapa pun (admin)
+     DELETE /api/admin/novels/:id      hapus novel siapa pun (admin)
+     POST /api/admin/chapters         tambah bab ke novel siapa pun (admin)
+     PATCH /api/admin/chapters/:id     edit bab novel siapa pun (admin)
+     DELETE /api/admin/chapters/:id    hapus bab novel siapa pun (admin)
+     GET  /api/admin/banners          daftar semua banner (admin)
+     POST /api/admin/banners          tambah banner (admin)
+     PATCH /api/admin/banners/:id      edit banner (admin)
+     DELETE /api/admin/banners/:id     hapus banner (admin)
+     GET  /api/admin/events           daftar semua event (admin)
+     POST /api/admin/events           tambah event (admin)
+     PATCH /api/admin/events/:id       edit event (admin)
+     DELETE /api/admin/events/:id      hapus event (admin)
 
    Auth di sini adalah AUTH SEDERHANA UNTUK MVP, bukan auth
    kelas produksi seperti Supabase Auth:
@@ -88,7 +107,7 @@ function corsHeaders(origin: string): Record<string, string> {
   const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : "";
   return {
     "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
   };
@@ -245,6 +264,61 @@ function normalizeParts(url: URL): string[] {
     path = "/api" + (path.startsWith("/") ? path : "/" + path);
   }
   return path.split("/").filter(Boolean);
+}
+
+/* Username yang boleh masuk CMS (pisah koma). Bisa diubah lewat
+   secret ADMIN_USERNAMES; bila tidak di-set, hanya karina_imuet
+   (akun yang dipakai pengguna di situs). */
+const ADMIN_USERNAMES = (Deno.env.get("ADMIN_USERNAMES") || "karina_imuet")
+  .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/* Ambil author_id dari body/query lalu periksa apakah username-nya
+   ada di daftar admin. Kembalikan author_id bila admin, null bila
+   bukan (pemanggil mengirim 403 sendiri). */
+async function adminAuthorId(
+  request: Request,
+  body: Record<string, unknown> | null,
+): Promise<string | null> {
+  const q = new URL(request.url).searchParams.get("author_id");
+  const id = (body && body.author_id ? String(body.author_id) : q) || "";
+  if (!id) return null;
+  const rows = await sbJson(
+    "authors?select=id,username&id=eq." + encodeURIComponent(id),
+  ) as Record<string, unknown>[];
+  const u = rows && rows[0]
+    ? String(rows[0].username || "").toLowerCase()
+    : "";
+  return u && ADMIN_USERNAMES.includes(u) ? id : null;
+}
+
+function adminOnly(origin: string): Response {
+  return forbidden(origin, "Hanya admin CMS yang bisa melakukan ini.");
+}
+
+function mapBanner(b: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: b.id,
+    badge: (b.badge as string) || "",
+    title: b.title,
+    subtitle: (b.subtitle as string) || "",
+    image_url: b.image_url,
+    btn1_text: (b.btn1_text as string) || "",
+    btn1_target: (b.btn1_target as string) || "tulis",
+    btn2_text: (b.btn2_text as string) || "",
+    btn2_target: (b.btn2_target as string) || "event",
+    sort_order: (b.sort_order as number) || 0,
+    is_active: b.is_active !== false,
+  };
+}
+
+function mapEvent(e: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: e.id,
+    title: e.title,
+    body: (e.body as string) || "",
+    sort_order: (e.sort_order as number) || 0,
+    is_active: e.is_active !== false,
+  };
 }
 
 type NovelRow = Record<string, unknown>;
@@ -1163,6 +1237,500 @@ async function handler(request: Request): Promise<Response> {
         body: JSON.stringify({ p_novel_id: novelId }),
       });
       return json({ ok: true }, 200, origin);
+    }
+
+    /* ---- GET /api/banners ---- (publik, hanya yang aktif) */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "banners"
+    ) {
+      const rows = await sbJson(
+        "site_banners?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      return json((rows || []).map(mapBanner), 200, origin);
+    }
+
+    /* ---- GET /api/events ---- (publik, hanya yang aktif) */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "events"
+    ) {
+      const rows = await sbJson(
+        "site_events?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      return json((rows || []).map(mapEvent), 200, origin);
+    }
+
+    /* ---- GET /api/admin/check ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "check"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      return json({ is_admin: !!adminId }, 200, origin);
+    }
+
+    /* ---- GET /api/admin/authors ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "authors"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const authors = await sbJson(
+        "authors?select=id,username,display_name,bio,created_at&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      const novels = await sbJson(
+        "novels?select=id,author_id",
+      ) as Record<string, unknown>[];
+      const chapters = await sbJson(
+        "chapters?select=id,novel_id",
+      ) as Record<string, unknown>[];
+      const novelAuthor: Record<string, string> = {};
+      (novels || []).forEach((n) => {
+        novelAuthor[String(n.id)] = String(n.author_id || "");
+      });
+      const chByAuthor: Record<string, number> = {};
+      (chapters || []).forEach((c) => {
+        const a = novelAuthor[String(c.novel_id)] || "";
+        if (a) chByAuthor[a] = (chByAuthor[a] || 0) + 1;
+      });
+      return json((authors || []).map((a) => {
+        const aid = String(a.id);
+        return {
+          id: a.id,
+          username: a.username,
+          display_name: a.display_name,
+          bio: (a.bio as string) || "",
+          created_at: a.created_at,
+          novels: (novels || []).filter((n) => String(n.author_id) === aid)
+            .length,
+          chapters: chByAuthor[aid] || 0,
+        };
+      }), 200, origin);
+    }
+
+    /* ---- PATCH /api/admin/authors/:id ---- */
+    if (
+      request.method === "PATCH" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "authors"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      const targetId = decodeURIComponent(parts[3]);
+      const patch: Record<string, unknown> = {};
+      if (body && body.display_name !== undefined) {
+        if (!String(body.display_name).trim()) {
+          return badRequest(origin, "Nama tampilan wajib diisi.");
+        }
+        patch.display_name = String(body.display_name).slice(0, 80);
+      }
+      if (body && body.bio !== undefined) {
+        patch.bio = String(body.bio).slice(0, 500);
+      }
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("authors?id=eq." + encodeURIComponent(targetId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: targetId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/admin/authors/:id ----
+       Hapus penulis. Novelnya TETAP ADA (novels.author_id
+       ON DELETE SET NULL) — hanya akunnya yang hilang. */
+    if (
+      request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "authors"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const targetId = decodeURIComponent(parts[3]);
+      if (targetId === adminId) {
+        return badRequest(origin, "Akun admin sendiri tidak bisa dihapus.");
+      }
+      await sbJson("authors?id=eq." + encodeURIComponent(targetId), {
+        method: "DELETE",
+      });
+      return json({ id: targetId }, 200, origin);
+    }
+
+    /* ---- PATCH /api/admin/novels/:id ----
+       Edit novel siapa pun (admin). Validasi sama seperti
+       PATCH /api/novels/:id milik pemilik. */
+    if (
+      request.method === "PATCH" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "novels"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      const novelId = decodeURIComponent(parts[3]);
+      const rows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(novelId),
+      ) as NovelRow[];
+      if (!rows || !rows.length) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const patch: Record<string, unknown> = {};
+      if (body && body.title !== undefined) {
+        if (!String(body.title).trim()) {
+          return badRequest(origin, "Judul wajib diisi.");
+        }
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body && (body.genres !== undefined || body.genre !== undefined)) {
+        const genres = parseGenres(body);
+        if (!genres) {
+          return badRequest(
+            origin,
+            "Pilih 1 sampai 10 genre (boleh menulis genre sendiri).",
+          );
+        }
+        patch.genre = genres[0];
+        patch.genres = genres;
+      }
+      if (body && body.novel_status !== undefined) {
+        const st = String(body.novel_status);
+        if (st !== "Berlanjut" && st !== "Tamat") {
+          return badRequest(
+            origin,
+            "Status novel harus Berlanjut atau Tamat.",
+          );
+        }
+        patch.novel_status = st;
+      }
+      if (body && body.synopsis !== undefined) {
+        if (!String(body.synopsis).trim()) {
+          return badRequest(origin, "Sinopsis wajib diisi.");
+        }
+        patch.synopsis = String(body.synopsis).slice(0, 1000);
+      }
+      if (body && body.cover_url !== undefined) {
+        patch.cover_url = body.cover_url
+          ? String(body.cover_url).slice(0, 500)
+          : null;
+      }
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("novels?id=eq." + encodeURIComponent(novelId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: novelId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/admin/novels/:id ----
+       Hapus novel siapa pun (admin). Bab dan ulasan ikut
+       terhapus (ON DELETE CASCADE). */
+    if (
+      request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "novels"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const novelId = decodeURIComponent(parts[3]);
+      const rows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(novelId),
+      ) as NovelRow[];
+      if (!rows || !rows.length) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      for (const t of ["comments", "bookmarks", "likes"]) {
+        try {
+          await sbJson(t + "?novel_id=eq." + encodeURIComponent(novelId), {
+            method: "DELETE",
+          });
+        } catch { /* abaikan */ }
+      }
+      await sbJson("novels?id=eq." + encodeURIComponent(novelId), {
+        method: "DELETE",
+      });
+      return json({ id: novelId }, 200, origin);
+    }
+
+    /* ---- POST /api/admin/chapters ----
+       Tambah bab ke novel siapa pun (admin). Minimal 1.000 kata. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "chapters"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      if (!body || !body.novel_id || !body.title || !body.content) {
+        return badRequest(
+          origin,
+          "novel_id, judul, dan isi wajib diisi.",
+        );
+      }
+      if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
+        return badRequest(origin, "Isi bab minimal 1.000 kata.");
+      }
+      const nRows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(String(body.novel_id)),
+      ) as NovelRow[];
+      if (!nRows || !nRows.length) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const existing = await sbJson(
+        "chapters?select=id,chapter_number&novel_id=eq." +
+          encodeURIComponent(String(body.novel_id)),
+      ) as ChapterRow[];
+      const num = (existing || []).reduce(
+        (m, c) => Math.max(m, Number(c.chapter_number) || 0),
+        0,
+      ) + 1;
+      const rows = await sbJson("chapters", {
+        method: "POST",
+        body: JSON.stringify({
+          novel_id: body.novel_id,
+          chapter_number: num,
+          title: String(body.title).slice(0, 120),
+          content: String(body.content),
+          status: "approved",
+        }),
+      }) as NovelRow[];
+      return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+    }
+
+    /* ---- PATCH /api/admin/chapters/:id ---- */
+    if (
+      request.method === "PATCH" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "chapters"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      const chapterId = decodeURIComponent(parts[3]);
+      const chRows = await sbJson(
+        "chapters?id=eq." + encodeURIComponent(chapterId),
+      ) as ChapterRow[];
+      if (!chRows || !chRows.length) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const patch: Record<string, unknown> = {};
+      if (body && body.title !== undefined) {
+        if (!String(body.title).trim()) {
+          return badRequest(origin, "Judul wajib diisi.");
+        }
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body && body.content !== undefined) {
+        if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
+          return badRequest(origin, "Isi bab minimal 1.000 kata.");
+        }
+        patch.content = String(body.content);
+      }
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("chapters?id=eq." + encodeURIComponent(chapterId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: chapterId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/admin/chapters/:id ---- */
+    if (
+      request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "chapters"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const chapterId = decodeURIComponent(parts[3]);
+      const chRows = await sbJson(
+        "chapters?id=eq." + encodeURIComponent(chapterId),
+      ) as ChapterRow[];
+      if (!chRows || !chRows.length) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      await sbJson("chapters?id=eq." + encodeURIComponent(chapterId), {
+        method: "DELETE",
+      });
+      return json({ id: chapterId }, 200, origin);
+    }
+
+    /* ---- GET /api/admin/banners ---- (admin, semua) */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "banners"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const rows = await sbJson(
+        "site_banners?select=*&order=sort_order.asc&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      return json((rows || []).map(mapBanner), 200, origin);
+    }
+
+    /* ---- POST /api/admin/banners ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "banners"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      if (!body || !body.title || !body.image_url) {
+        return badRequest(origin, "Judul dan gambar banner wajib diisi.");
+      }
+      const targets = ["beranda", "jelajahi", "peringkat", "event", "tulis", "perpustakaan", "akun"];
+      const row = {
+        badge: String(body.badge || "").slice(0, 80),
+        title: String(body.title).slice(0, 120),
+        subtitle: String(body.subtitle || "").slice(0, 500),
+        image_url: String(body.image_url).slice(0, 500),
+        btn1_text: String(body.btn1_text || "").slice(0, 40),
+        btn1_target: targets.includes(String(body.btn1_target || ""))
+          ? String(body.btn1_target)
+          : "tulis",
+        btn2_text: String(body.btn2_text || "").slice(0, 40),
+        btn2_target: targets.includes(String(body.btn2_target || ""))
+          ? String(body.btn2_target)
+          : "event",
+        sort_order: Number(body.sort_order) || 0,
+        is_active: body.is_active !== false,
+      };
+      const rows = await sbJson("site_banners", {
+        method: "POST",
+        body: JSON.stringify(row),
+      }) as Record<string, unknown>[];
+      return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+    }
+
+    /* ---- PATCH /api/admin/banners/:id ---- */
+    if (
+      request.method === "PATCH" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "banners"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      const bannerId = decodeURIComponent(parts[3]);
+      const targets = ["beranda", "jelajahi", "peringkat", "event", "tulis", "perpustakaan", "akun"];
+      const patch: Record<string, unknown> = {};
+      if (body && body.badge !== undefined) patch.badge = String(body.badge).slice(0, 80);
+      if (body && body.title !== undefined) {
+        if (!String(body.title).trim()) return badRequest(origin, "Judul wajib diisi.");
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body && body.subtitle !== undefined) patch.subtitle = String(body.subtitle).slice(0, 500);
+      if (body && body.image_url !== undefined) {
+        if (!String(body.image_url).trim()) return badRequest(origin, "Gambar banner wajib diisi.");
+        patch.image_url = String(body.image_url).slice(0, 500);
+      }
+      if (body && body.btn1_text !== undefined) patch.btn1_text = String(body.btn1_text).slice(0, 40);
+      if (body && body.btn1_target !== undefined && targets.includes(String(body.btn1_target))) patch.btn1_target = String(body.btn1_target);
+      if (body && body.btn2_text !== undefined) patch.btn2_text = String(body.btn2_text).slice(0, 40);
+      if (body && body.btn2_target !== undefined && targets.includes(String(body.btn2_target))) patch.btn2_target = String(body.btn2_target);
+      if (body && body.sort_order !== undefined) patch.sort_order = Number(body.sort_order) || 0;
+      if (body && body.is_active !== undefined) patch.is_active = body.is_active === true;
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("site_banners?id=eq." + encodeURIComponent(bannerId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: bannerId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/admin/banners/:id ---- */
+    if (
+      request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "banners"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const bannerId = decodeURIComponent(parts[3]);
+      await sbJson("site_banners?id=eq." + encodeURIComponent(bannerId), {
+        method: "DELETE",
+      });
+      return json({ id: bannerId }, 200, origin);
+    }
+
+    /* ---- GET /api/admin/events ---- (admin, semua) */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "events"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const rows = await sbJson(
+        "site_events?select=*&order=sort_order.asc&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      return json((rows || []).map(mapEvent), 200, origin);
+    }
+
+    /* ---- POST /api/admin/events ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "events"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      if (!body || !String(body.title || "").trim()) {
+        return badRequest(origin, "Judul event wajib diisi.");
+      }
+      const row = {
+        title: String(body.title).slice(0, 120),
+        body: String(body.body || "").slice(0, 5000),
+        sort_order: Number(body.sort_order) || 0,
+        is_active: body.is_active !== false,
+      };
+      const rows = await sbJson("site_events", {
+        method: "POST",
+        body: JSON.stringify(row),
+      }) as Record<string, unknown>[];
+      return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+    }
+
+    /* ---- PATCH /api/admin/events/:id ---- */
+    if (
+      request.method === "PATCH" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "events"
+    ) {
+      const body = await readJsonBody(request);
+      const adminId = await adminAuthorId(request, body);
+      if (!adminId) return adminOnly(origin);
+      const eventId = decodeURIComponent(parts[3]);
+      const patch: Record<string, unknown> = {};
+      if (body && body.title !== undefined) {
+        if (!String(body.title).trim()) return badRequest(origin, "Judul wajib diisi.");
+        patch.title = String(body.title).slice(0, 120);
+      }
+      if (body && body.body !== undefined) patch.body = String(body.body).slice(0, 5000);
+      if (body && body.sort_order !== undefined) patch.sort_order = Number(body.sort_order) || 0;
+      if (body && body.is_active !== undefined) patch.is_active = body.is_active === true;
+      if (Object.keys(patch).length === 0) {
+        return badRequest(origin, "Tidak ada perubahan yang dikirim.");
+      }
+      await sbJson("site_events?id=eq." + encodeURIComponent(eventId), {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      return json({ id: eventId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/admin/events/:id ---- */
+    if (
+      request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "admin" && parts[2] === "events"
+    ) {
+      const adminId = await adminAuthorId(request, null);
+      if (!adminId) return adminOnly(origin);
+      const eventId = decodeURIComponent(parts[3]);
+      await sbJson("site_events?id=eq." + encodeURIComponent(eventId), {
+        method: "DELETE",
+      });
+      return json({ id: eventId }, 200, origin);
     }
 
     return json({ error: "Endpoint tidak ditemukan." }, 404, origin);

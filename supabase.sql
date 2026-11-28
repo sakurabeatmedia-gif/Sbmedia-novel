@@ -220,3 +220,73 @@ begin
       for insert to anon with check (bucket_id = 'covers');
   end if;
 end $$;
+
+-- ---------- Tabel: site_banners (banner Beranda, dikelola CMS) ----------
+-- Satu baris = satu slide. Banner tampil di Beranda bila is_active
+-- true, diurutkan sort_order. Gambar diunggah lewat Edge Function
+-- (endpoint upload-cover, bucket "covers") lalu URL-nya disimpan
+-- di image_url. Bila tabel kosong / API gagal, situs memakai
+-- 4 slide bawaan yang tertulis di index.html.
+create table if not exists public.site_banners (
+  id uuid primary key default gen_random_uuid(),
+  badge text not null default '',
+  title text not null,
+  subtitle text not null default '',
+  image_url text not null,
+  btn1_text text not null default '',
+  btn1_target text not null default 'tulis',
+  btn2_text text not null default '',
+  btn2_target text not null default 'event',
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Tabel: site_events (event, dikelola CMS) ----------
+-- Event pertama (sort_order terkecil) yang aktif tampil sebagai
+-- kartu utama di halaman Event; sisanya disebut di baris
+-- "Event lain:". Isi (body) hanya tampil untuk event utama.
+-- Paragraf dipisah baris kosong.
+create table if not exists public.site_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  body text not null default '',
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- Kebijakan RLS banner & event (aman dijalankan ulang).
+-- Kunci anon TIDAK PERNAH ada di frontend — hanya Edge Function
+-- yang memegangnya, dan Edge Function memeriksa admin (username
+-- di ADMIN_USERNAMES) sebelum tulis. Jadi policy tulis memakai
+-- using (true); baca juga using (true) supaya CMS bisa melihat
+-- baris non-aktif, sementara endpoint publik menyaring
+-- is_active = true di query-nya.
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_banners' and policyname = 'site_banners_read') then
+    create policy "site_banners_read" on public.site_banners for select using (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_banners' and policyname = 'site_banners_write') then
+    create policy "site_banners_write" on public.site_banners for insert with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_banners' and policyname = 'site_banners_update') then
+    create policy "site_banners_update" on public.site_banners for update using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_banners' and policyname = 'site_banners_delete') then
+    create policy "site_banners_delete" on public.site_banners for delete using (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_events' and policyname = 'site_events_read') then
+    create policy "site_events_read" on public.site_events for select using (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_events' and policyname = 'site_events_write') then
+    create policy "site_events_write" on public.site_events for insert with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_events' and policyname = 'site_events_update') then
+    create policy "site_events_update" on public.site_events for update using (true) with check (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'site_events' and policyname = 'site_events_delete') then
+    create policy "site_events_delete" on public.site_events for delete using (true);
+  end if;
+end $$;
