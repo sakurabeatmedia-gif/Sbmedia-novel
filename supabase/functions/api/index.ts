@@ -154,6 +154,15 @@ const GENRES = [
   "Aksi",
   "Isekai",
 ];
+// Aturan jumlah kata (wajib, perintah pemilik 28 Nov 2026):
+// setiap bagian/bab minimal 1.500 kata, supaya Supabase tidak
+// dipenuhi naskah puluhan kata yang tidak berguna. Dihitung sama
+// seperti di formulir: kata = teks dipisah spasi.
+const MIN_CHAPTER_WORDS = 1500;
+function countWords(text: string): number {
+  const t = text.trim();
+  return t ? t.split(/\s+/).length : 0;
+}
 function parseGenres(body: Record<string, unknown>): string[] | null {
   const raw = body.genres !== undefined ? body.genres : body.genre;
   let list: string[];
@@ -410,6 +419,12 @@ async function handler(request: Request): Promise<Response> {
         if (!cTitle || !cText) {
           return badRequest(origin, "Setiap bagian harus punya judul dan isi.");
         }
+        if (countWords(cText) < MIN_CHAPTER_WORDS) {
+          return badRequest(
+            origin,
+            "Setiap bagian minimal 1.500 kata.",
+          );
+        }
       }
       const rows = await sbJson("novels", {
         method: "POST",
@@ -541,6 +556,9 @@ async function handler(request: Request): Promise<Response> {
           "novel_id, judul, dan isi wajib diisi.",
         );
       }
+      if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
+        return badRequest(origin, "Isi bab minimal 1.500 kata.");
+      }
       // Urutan hanya kunci internal (tidak pernah ditampilkan):
       // tulisan baru selalu menempel di urutan terakhir.
       const existing = await sbJson(
@@ -566,7 +584,7 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- PATCH /api/chapters/:id ----
        Edit tulisan yang sudah terbit (hanya pemilik novelnya).
-       Judul dan isi bisa diubah (tanpa batas kata). */
+       Judul dan isi bisa diubah. Isi baru minimal 1.500 kata. */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
@@ -601,6 +619,9 @@ async function handler(request: Request): Promise<Response> {
         patch.title = String(body.title).slice(0, 120);
       }
       if (body.content !== undefined) {
+        if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
+          return badRequest(origin, "Isi bab minimal 1.500 kata.");
+        }
         patch.content = String(body.content);
       }
       if (Object.keys(patch).length === 0) {
