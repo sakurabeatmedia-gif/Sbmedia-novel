@@ -155,10 +155,10 @@ const GENRES = [
   "Isekai",
 ];
 // Aturan jumlah kata (wajib, perintah pemilik 28 Nov 2026):
-// setiap bagian/bab minimal 1.500 kata, supaya Supabase tidak
+// setiap bagian/bab minimal 1.000 kata, supaya Supabase tidak
 // dipenuhi naskah puluhan kata yang tidak berguna. Dihitung sama
 // seperti di formulir: kata = teks dipisah spasi.
-const MIN_CHAPTER_WORDS = 1500;
+const MIN_CHAPTER_WORDS = 1000;
 function countWords(text: string): number {
   const t = text.trim();
   return t ? t.split(/\s+/).length : 0;
@@ -422,7 +422,7 @@ async function handler(request: Request): Promise<Response> {
         if (countWords(cText) < MIN_CHAPTER_WORDS) {
           return badRequest(
             origin,
-            "Setiap bagian minimal 1.500 kata.",
+            "Setiap bagian minimal 1.000 kata.",
           );
         }
       }
@@ -557,7 +557,7 @@ async function handler(request: Request): Promise<Response> {
         );
       }
       if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
-        return badRequest(origin, "Isi bab minimal 1.500 kata.");
+        return badRequest(origin, "Isi bab minimal 1.000 kata.");
       }
       // Urutan hanya kunci internal (tidak pernah ditampilkan):
       // tulisan baru selalu menempel di urutan terakhir.
@@ -584,7 +584,7 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- PATCH /api/chapters/:id ----
        Edit tulisan yang sudah terbit (hanya pemilik novelnya).
-       Judul dan isi bisa diubah. Isi baru minimal 1.500 kata. */
+       Judul dan isi bisa diubah. Isi baru minimal 1.000 kata. */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
@@ -620,7 +620,7 @@ async function handler(request: Request): Promise<Response> {
       }
       if (body.content !== undefined) {
         if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
-          return badRequest(origin, "Isi bab minimal 1.500 kata.");
+          return badRequest(origin, "Isi bab minimal 1.000 kata.");
         }
         patch.content = String(body.content);
       }
