@@ -70,16 +70,6 @@ function stars(rating) {
 }
 function fmtNum(n) { return Number(n || 0).toLocaleString('id-ID'); }
 
-/* ---------- Label bab: penulis yang menentukan ----------
-   Jenis bab dipilih penulis (Bab / Prolog / Epilog / Interlude).
-   Hanya Bab yang menampilkan nomor; Prolog/Epilog/Interlude
-   tampil dengan namanya saja — sistem tidak pernah memaksa
-   sebuah postingan menjadi "Bab 1". ---------- */
-const CHAPTER_TYPES = ['Bab', 'Prolog', 'Epilog', 'Interlude'];
-function chapterTypeOf(c) { return (c && c.type) || 'Bab'; }
-function chapterLabel(c) { return chapterTypeOf(c) === 'Bab' ? 'Bab ' + (c ? c.n : '') : chapterTypeOf(c); }
-function chapterListLabel(c) { return chapterTypeOf(c) === 'Bab' ? (c ? c.n + '.' : '') : chapterTypeOf(c); }
-function chapterTypeOpts(selected) { return CHAPTER_TYPES.map(x => '<option' + (x === selected ? ' selected' : '') + '>' + x + '</option>').join(''); }
 
 /* ---------- Genre: 1-4 genre, boleh tulis sendiri ----------
    Novel menyimpan array genres; genre pertama = genre utama
@@ -451,7 +441,7 @@ async function submitNovel(form) {
   if (!created || !created.id) throw new Error('Server tidak mengembalikan id novel.');
   await apiRequest('/api/chapters', {
     method: 'POST',
-    body: JSON.stringify({ novel_id: created.id, chapter_number: 1, chapter_type: form.chapterType || 'Bab', title: form.chapterTitle, content: form.chapterContent }),
+    body: JSON.stringify({ novel_id: created.id, chapter_number: 1, title: form.chapterTitle, content: form.chapterContent }),
   });
 }
 
@@ -715,7 +705,7 @@ async function renderDetail(id) {
   }
   const session = getSession();
   const isOwner = !!(session && novel.author_id && String(session.author_id) === String(novel.author_id));
-  const nextBabNum = (novel.chapters || []).filter(c => chapterTypeOf(c) === 'Bab').reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
+  const nextNum = (novel.chapters || []).reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
   const rating = avgRating(novel);
   const first = novel.chapters && novel.chapters[0];
   const inLib = isInLibrary(novel.id);
@@ -749,15 +739,14 @@ async function renderDetail(id) {
     '<button class="synopsis-more" type="button" id="synMore">Selengkapnya ' + icon('chevD', 16) + '</button></div>' +
     '<div class="detail-panel" id="panelChapters">' +
     '<ul class="chapter-list">' + (novel.chapters || []).map(c =>
-      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + esc(chapterListLabel(c)) + '</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span>' + esc(c.title) + '</span><span>&rarr;</span></a>' +
       (isOwner ? '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit</a>' : '') + '</li>'
     ).join('') + '</ul>' +
     (isOwner ?
       '<form class="form-card" id="addChapterForm" novalidate style="margin-top:20px"><h3>Tambah Bab</h3>' +
       '<div id="addChapterMsg"></div>' +
-      '<div class="form-row two"><div><label for="acType">Jenis <span class="req">*</span></label><select id="acType">' + chapterTypeOpts('Bab') + '</select><p class="hint">Kamu yang menentukan: Prolog, Epilog, atau Bab.</p></div>' +
-      '<div id="acNumberWrap"><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextBabNum + '"><p class="hint">Kamu yang menentukan nomor babnya. Hanya untuk jenis Bab.</p></div></div>' +
-      '<div class="form-row"><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab"></div>' +
+      '<div class="form-row two"><div><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextNum + '"><p class="hint">Kamu yang menentukan nomor babnya — ini menentukan urutan bab.</p></div>' +
+      '<div><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab"></div></div>' +
       '<div class="form-row"><label for="acContent">Isi Bab <span class="req">*</span></label><textarea id="acContent" required style="min-height:220px" placeholder="Tulis isi bab di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="acCount">0 kata</span> — minimal 1500 kata per bab.</p></div>' +
       '<button class="btn btn-primary" type="submit">Terbitkan Bab</button></form>'
       : '') + '</div>' +
@@ -828,35 +817,21 @@ async function renderDetail(id) {
         acCount.textContent = acContent.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
       });
     }
-    /* Jenis bukan Bab (Prolog/Epilog/Interlude) tidak memakai nomor bab. */
-    const acType = document.getElementById('acType');
-    const acNumberWrap = document.getElementById('acNumberWrap');
-    function syncChapterType() {
-      const isBab = acType.value === 'Bab';
-      acNumberWrap.style.display = isBab ? '' : 'none';
-      document.getElementById('acNumber').required = isBab;
-    }
-    if (acType) { acType.addEventListener('change', syncChapterType); syncChapterType(); }
     addChapterForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('addChapterMsg');
-      const typeVal = document.getElementById('acType').value;
-      const numVal = typeVal === 'Bab' ? parseInt(document.getElementById('acNumber').value, 10) : null;
+      const numVal = parseInt(document.getElementById('acNumber').value, 10);
       const title = document.getElementById('acTitle').value.trim();
       const content = acContent.value.trim();
       const words = content.split(/\s+/).filter(Boolean).length;
       if (!title || !content) { msg.innerHTML = '<div class="form-error">Judul dan isi bab wajib diisi.</div>'; return; }
-      if (typeVal === 'Bab') {
-        if (!numVal || numVal < 1) { msg.innerHTML = '<div class="form-error">Nomor bab harus angka 1 atau lebih.</div>'; return; }
-        if ((novel.chapters || []).some(c => chapterTypeOf(c) === 'Bab' && c.n === numVal)) { msg.innerHTML = '<div class="form-error">Nomor bab ' + numVal + ' sudah dipakai. Pilih nomor lain.</div>'; return; }
-      }
+      if (!numVal || numVal < 1) { msg.innerHTML = '<div class="form-error">Nomor bab harus angka 1 atau lebih.</div>'; return; }
+      if ((novel.chapters || []).some(c => c.n === numVal)) { msg.innerHTML = '<div class="form-error">Nomor bab ' + numVal + ' sudah dipakai. Pilih nomor lain.</div>'; return; }
       if (words < 1500) { msg.innerHTML = '<div class="form-error">Isi bab minimal 1500 kata. Saat ini baru ' + words + ' kata.</div>'; return; }
       try {
-        const chapBody = { novel_id: novel.id, chapter_type: typeVal, title: title, content: content };
-        if (typeVal === 'Bab') chapBody.chapter_number = numVal;
-        await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify(chapBody) });
+        await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: numVal, title: title, content: content }) });
         NOVELS_CACHE = [];
-        msg.innerHTML = '<div class="form-ok">' + esc(typeVal === 'Bab' ? 'Bab ' + numVal : typeVal) + ' sudah tayang!</div>';
+        msg.innerHTML = '<div class="form-ok">Sudah tayang!</div>';
         setTimeout(() => renderDetail(id), 800);
       } catch (err) {
         msg.innerHTML = '<div class="form-error">Gagal mengirim bab: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
@@ -887,11 +862,11 @@ async function renderReader(novelId, chapterId) {
     '<div class="reader-top"><a href="#/novel/' + esc(novel.id) + '">' + icon('chevL', 20) + ' Kembali</a>' +
     '<h2>' + esc(novel.title) + '</h2><button class="btn btn-outline btn-small reader-theme-btn" type="button" data-theme-toggle></button></div>' +
     '<article class="reader-body">' +
-    '<h1 class="reader-chapter-title">' + esc(chapterLabel(ch)) + ': ' + esc(ch.title) + '</h1>' +
+    '<h1 class="reader-chapter-title">' + esc(ch.title) + '</h1>' +
     '<div class="reader-text">' + (content ? para(content) : '<p>Isi bab belum tersedia.</p>') + '</div></article>' +
     '<div class="reader-nav">' +
-    (prev ? '<a class="btn btn-outline" href="#/baca/' + esc(novel.id) + '/' + esc(prev.id) + '">&larr; ' + esc(chapterLabel(prev)) + '</a>' : '<span></span>') +
-    (next ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(next.id) + '">' + esc(chapterLabel(next)) + ' &rarr;</a>' : '<a class="btn btn-outline" href="#/novel/' + esc(novel.id) + '">Kembali ke Detail</a>') +
+    (prev ? '<a class="btn btn-outline" href="#/baca/' + esc(novel.id) + '/' + esc(prev.id) + '">&larr; Sebelumnya</a>' : '<span></span>') +
+    (next ? '<a class="btn btn-primary" href="#/baca/' + esc(novel.id) + '/' + esc(next.id) + '">Berikutnya &rarr;</a>' : '<a class="btn btn-outline" href="#/novel/' + esc(novel.id) + '">Kembali ke Detail</a>') +
     '</div>' +
     '<div class="reader-comments"><h2 class="section-title">Komentar Pembaca</h2>' +
     ((novel.reviews || []).length ? (novel.reviews || []).map(r =>
@@ -927,7 +902,6 @@ function renderWrite() {
     '<div class="form-row"><label>Genre <span class="req">*</span></label>' + genreCheckboxesHTML('wGenre', []) + '</div>' +
     '<div class="form-row"><label for="wCover">Sampul Novel (opsional)</label><input id="wCover" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">JPG, PNG, atau WebP, maksimal 2 MB. Bila tidak diunggah, sampul memakai placeholder warna.</p><div class="cover-preview" id="coverPreview" hidden><img id="coverPreviewImg" alt="Pratinjau sampul novel"><button class="btn btn-outline btn-small" type="button" id="coverRemoveBtn">Hapus sampul</button></div><p class="cover-error" id="coverError" hidden></p></div>' +
     '<div class="form-row"><label for="wSynopsis">Sinopsis <span class="req">*</span></label><textarea id="wSynopsis" required maxlength="1000" placeholder="Ceritakan novelmu dalam beberapa kalimat: tokohnya siapa, konfliknya apa, dan kenapa pembaca harus membacanya."></textarea></div>' +
-    '<div class="form-row"><label for="wChapterType">Jenis Bab Pertama <span class="req">*</span></label><select id="wChapterType">' + chapterTypeOpts('Bab') + '</select><p class="hint">Kamu yang menentukan: postingan pertama boleh Prolog, Epilog, atau langsung Bab 1.</p></div>' +
     '<div class="form-row"><label for="wChapterTitle">Judul Bab Pertama <span class="req">*</span></label><input id="wChapterTitle" required maxlength="120" placeholder="Contoh: Pedang di Reruntuhan"></div>' +
     '<div class="form-row"><label for="wChapter">Isi Bab Pertama <span class="req">*</span></label><textarea id="wChapter" required style="min-height:220px" placeholder="Tulis isi bab pertamamu di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="wChapterCount">0 kata</span> — minimal 1500 kata per bab. Bab berikutnya bisa langsung ditambahkan dari halaman novelmu.</p></div>' +
     '<button class="btn btn-primary" type="submit">Kirim Naskah</button>' +
@@ -992,7 +966,6 @@ function renderWrite() {
       genres: collectGenres('wGenre'),
       synopsis: $('#wSynopsis').value.trim(),
       chapterTitle: $('#wChapterTitle').value.trim(),
-      chapterType: $('#wChapterType').value,
       chapterContent: $('#wChapter').value.trim()
     };
     if (!form.title || !form.synopsis || !form.chapterTitle || !form.chapterContent) {
@@ -1144,7 +1117,7 @@ async function renderAddChapter(novelId) {
     appEl.innerHTML = '<p class="empty">Hanya pemilik novel yang bisa menambah bab.</p>';
     return;
   }
-  const nextBabNum = (novel.chapters || []).filter(c => chapterTypeOf(c) === 'Bab').reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
+  const nextNum = (novel.chapters || []).reduce((m, c) => Math.max(m, c.n || 0), 0) + 1;
   appEl.innerHTML =
     '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Tambah Bab</b></nav>' +
     '<div class="page-head"><h1>Tambah Bab — ' + esc(novel.title) + '</h1><p>Sinopsis dan sampul sudah ada dari tahap awal, jadi di sini cukup tulis bab barunya.</p></div>' +
@@ -1161,15 +1134,6 @@ async function renderAddChapter(novelId) {
       acCount.textContent = acContent.value.trim().split(/\s+/).filter(Boolean).length + ' kata';
     });
   }
-  /* Jenis bukan Bab (Prolog/Epilog/Interlude) tidak memakai nomor bab. */
-  const acType = document.getElementById('acType');
-  const acNumberWrap = document.getElementById('acNumberWrap');
-  function syncChapterType() {
-    const isBab = acType.value === 'Bab';
-    acNumberWrap.style.display = isBab ? '' : 'none';
-    document.getElementById('acNumber').required = isBab;
-  }
-  if (acType) { acType.addEventListener('change', syncChapterType); syncChapterType(); }
   document.getElementById('addChapterForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('addChapterMsg');
@@ -1184,7 +1148,7 @@ async function renderAddChapter(novelId) {
     try {
       await apiRequest('/api/chapters', { method: 'POST', body: JSON.stringify({ novel_id: novel.id, chapter_number: numVal, title: title, content: content }) });
       NOVELS_CACHE = [];
-      msg.innerHTML = '<div class="form-ok">Bab ' + numVal + ' sudah tayang!</div>';
+      msg.innerHTML = '<div class="form-ok">Sudah tayang!</div>';
       setTimeout(() => { location.hash = '#/novel/' + novel.id; }, 800);
     } catch (err) {
       msg.innerHTML = '<div class="form-error">Gagal mengirim bab: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';
@@ -1232,7 +1196,7 @@ async function renderEditNovel(novelId) {
     '<section class="account-section" style="margin-top:20px"><h2 class="section-title">Bab-bab Novel</h2>' +
     '<p class="hint">Edit isi tiap bab di sini — judul dan isi bab, bukan hanya judul novelnya.</p>' +
     ((novel.chapters && novel.chapters.length) ? '<ul class="chapter-list">' + novel.chapters.map(c =>
-      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + esc(chapterListLabel(c)) + '</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span>' + esc(c.title) + '</span><span>&rarr;</span></a>' +
       '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit Bab</a></li>'
     ).join('') + '</ul>' : '<p class="empty">Belum ada bab.</p>') +
     '<p style="margin-top:14px"><a class="btn btn-primary" href="#/tambah-bab/' + esc(novel.id) + '">' + icon('pen', 16) + ' Tambah Bab</a></p></section>';
@@ -1316,18 +1280,17 @@ async function renderEditChapter(novelId, chapterId) {
   const content = await fetchChapterContent(novel.id, ch.id);
   const words = (content || '').trim().split(/\s+/).filter(Boolean).length;
   appEl.innerHTML =
-    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Edit ' + esc(chapterLabel(ch)) + '</b></nav>' +
-    '<div class="page-head"><h1>Edit ' + esc(chapterLabel(ch)) + ' — ' + esc(novel.title) + '</h1><p>Ubah jenis, judul, dan isi bab. Nomor bab tidak bisa diubah. Perubahan langsung tayang setelah disimpan.</p></div>' +
+    '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/akun">Akun Saya</a> / <a href="#/novel/' + esc(novel.id) + '">' + esc(novel.title) + '</a> / <b>Edit</b></nav>' +
+    '<div class="page-head"><h1>' + esc(ch.title) + '</h1><p>Ubah judul dan isi bab. Nomor bab tidak bisa diubah. Perubahan langsung tayang setelah disimpan.</p></div>' +
     '<form class="form-card" id="editChapterForm" novalidate>' +
     '<div id="editChapterMsg"></div>' +
-    '<div class="form-row"><label for="ecType">Jenis <span class="req">*</span></label><select id="ecType">' + chapterTypeOpts(chapterTypeOf(ch)) + '</select><p class="hint">Ubah Prolog jadi Bab, atau sebaliknya. Nomor bab tidak bisa diubah.</p></div>' +
     '<div class="form-row"><label for="ecTitle">Judul Bab <span class="req">*</span></label><input id="ecTitle" required maxlength="120" value="' + esc(ch.title) + '"></div>' +
     '<div class="form-row"><label for="ecContent">Isi Bab <span class="req">*</span></label><textarea id="ecContent" required style="min-height:260px">' + esc(content || '') + '</textarea><p class="hint"><span id="ecCount">' + words + ' kata</span> — minimal 1500 kata per bab.</p></div>' +
     '<button class="btn btn-primary" type="submit">Simpan Perubahan</button></form>' +
     '<section class="account-section" style="margin-top:20px"><h2 class="section-title">Bab-bab Novel</h2>' +
     '<p class="hint">Edit isi tiap bab di sini — judul dan isi bab, bukan hanya judul novelnya.</p>' +
     ((novel.chapters && novel.chapters.length) ? '<ul class="chapter-list">' + novel.chapters.map(c =>
-      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span><span class="ch-num">' + esc(chapterListLabel(c)) + '</span> ' + esc(c.title) + '</span><span>&rarr;</span></a>' +
+      '<li><a href="#/baca/' + esc(novel.id) + '/' + esc(c.id) + '"><span>' + esc(c.title) + '</span><span>&rarr;</span></a>' +
       '<a class="chapter-edit" href="#/edit-bab/' + esc(novel.id) + '/' + esc(c.id) + '">' + icon('pen', 14) + ' Edit Bab</a></li>'
     ).join('') + '</ul>' : '<p class="empty">Belum ada bab.</p>') +
     '<p style="margin-top:14px"><a class="btn btn-primary" href="#/tambah-bab/' + esc(novel.id) + '">' + icon('pen', 16) + ' Tambah Bab</a></p></section>';
@@ -1341,7 +1304,6 @@ async function renderEditChapter(novelId, chapterId) {
   document.getElementById('editChapterForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('editChapterMsg');
-    const typeVal = document.getElementById('ecType').value;
     const title = document.getElementById('ecTitle').value.trim();
     const newContent = ecContent.value.trim();
     const w = newContent.split(/\s+/).filter(Boolean).length;
@@ -1350,10 +1312,10 @@ async function renderEditChapter(novelId, chapterId) {
     try {
       await apiRequest('/api/chapters/' + encodeURIComponent(ch.id), {
         method: 'PATCH',
-        body: JSON.stringify({ author_id: session.author_id, chapter_type: typeVal, title: title, content: newContent }),
+        body: JSON.stringify({ author_id: session.author_id, title: title, content: newContent }),
       });
       NOVELS_CACHE = [];
-      msg.innerHTML = '<div class="form-ok">' + esc(typeVal === 'Bab' ? 'Bab ' + ch.n : typeVal) + ' sudah diperbarui dan langsung tayang!</div>';
+      msg.innerHTML = '<div class="form-ok">Sudah diperbarui dan langsung tayang!</div>';
       setTimeout(() => { location.hash = '#/novel/' + novel.id; }, 800);
     } catch (err) {
       msg.innerHTML = '<div class="form-error">Gagal menyimpan: ' + esc(err.message || 'coba lagi sebentar lagi.') + '</div>';

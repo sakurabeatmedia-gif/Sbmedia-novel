@@ -88,18 +88,12 @@ create table if not exists public.chapters (
   id uuid primary key default gen_random_uuid(),
   novel_id uuid not null references public.novels (id) on delete cascade,
   chapter_number integer not null,
-  -- Jenis bab dipilih penulis (Bab/Prolog/Epilog/Interlude).
-  -- Hanya Bab yang menampilkan nomor; nomor Prolog/Epilog/
-  -- Interlude hanya kunci urut dan tidak ditampilkan.
-  chapter_type text not null default 'Bab'
-    check (chapter_type in ('Bab', 'Prolog', 'Epilog', 'Interlude')),
   title text not null,
   content text not null default '',
   status text not null default 'pending'
     check (status in ('pending', 'approved', 'rejected')),
-  created_at timestamptz not null default now()
-  -- TIDAK ada unique (novel_id, chapter_number): nomor bab unik
-  -- per jenis — dua Prolog boleh berbagi nomor urut.
+  created_at timestamptz not null default now(),
+  unique (novel_id, chapter_number)
 );
 
 -- ---------- Tabel: reviews (ulasan + rating bintang) ----------

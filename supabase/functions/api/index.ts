@@ -133,8 +133,6 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
 
 /* ---------- Validasi ---------- */
 const MIN_CHAPTER_WORDS = 1500;
-const CHAPTER_TYPES = ["Bab", "Prolog", "Epilog", "Interlude"];
-
 /* Genre: 1-4 genre per novel. Boleh dari daftar baku, boleh
    ditulis sendiri oleh penulis ("Lainnya" yang ambigu tidak
    dipakai lagi). Menerima array maupun string dipisah koma. */
@@ -254,7 +252,7 @@ function mapNovelList(n: NovelRow): Record<string, unknown> {
     cover_url: (n.cover_url as string) || null,
     chapters: ((n.chapters as ChapterRow[]) || [])
       .sort((a, b) => (a.chapter_number as number) - (b.chapter_number as number))
-      .map((c) => ({ id: c.id, n: c.chapter_number, type: (c.chapter_type as string) || "Bab", title: c.title, content: "" })),
+      .map((c) => ({ id: c.id, n: c.chapter_number, title: c.title, content: "" })),
     reviews: ((n.reviews as ReviewRow[]) || []).map((r) => ({
       name: r.reviewer_name,
       rating: r.rating,
@@ -285,7 +283,6 @@ function mapNovelDetail(n: NovelRow): Record<string, unknown> {
       .map((c) => ({
         id: c.id,
         n: c.chapter_number,
-        type: (c.chapter_type as string) || "Bab",
         title: c.title,
         content: (c.content as string) || "",
       })),
@@ -326,7 +323,7 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "novels"
     ) {
       const novels = await sbJson(
-        "novels?select=*,chapters(id,chapter_number,chapter_type,title),reviews(id,reviewer_name,rating,comment,created_at)&status=eq.approved&order=created_at.desc",
+        "novels?select=*,chapters(id,chapter_number,title),reviews(id,reviewer_name,rating,comment,created_at)&status=eq.approved&order=created_at.desc",
       ) as NovelRow[];
       return json(novels.map(mapNovelList), 200, origin);
     }
@@ -338,7 +335,7 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const id = decodeURIComponent(parts[2]);
       const rows = await sbJson(
-        "novels?select=*,chapters(id,chapter_number,chapter_type,title,content),reviews(id,reviewer_name,rating,comment,created_at)&id=eq." +
+        "novels?select=*,chapters(id,chapter_number,title,content),reviews(id,reviewer_name,rating,comment,created_at)&id=eq." +
           encodeURIComponent(id) + "&status=eq.approved",
       ) as NovelRow[];
       if (!rows || !rows.length) {
@@ -357,14 +354,13 @@ async function handler(request: Request): Promise<Response> {
         return badRequest(origin, "Parameter novel_id wajib diisi.");
       }
       const chapters = await sbJson(
-        "chapters?select=id,chapter_number,chapter_type,title,content&novel_id=eq." +
+        "chapters?select=id,chapter_number,title,content&novel_id=eq." +
           encodeURIComponent(novelId) + "&status=eq.approved&order=chapter_number.asc",
       ) as ChapterRow[];
       return json(
         chapters.map((c) => ({
           id: c.id,
           n: c.chapter_number,
-          type: (c.chapter_type as string) || "Bab",
           title: c.title,
           content: (c.content as string) || "",
         })),
@@ -514,48 +510,27 @@ async function handler(request: Request): Promise<Response> {
             countWords(body.content) + " kata).",
         );
       }
-      const typeVal = body.chapter_type ? String(body.chapter_type) : "Bab";
-      if (!CHAPTER_TYPES.includes(typeVal)) {
-        return badRequest(
-          origin,
-          "Jenis bab harus Bab, Prolog, Epilog, atau Interlude.",
-        );
+      const num = Number(body.chapter_number) || 1;
+      if (!Number.isInteger(num) || num < 1) {
+        return badRequest(origin, "Nomor bab harus angka 1 atau lebih.");
       }
       const existing = await sbJson(
-        "chapters?select=id,chapter_number,chapter_type&novel_id=eq." +
+        "chapters?select=id,chapter_number&novel_id=eq." +
           encodeURIComponent(String(body.novel_id)),
       ) as ChapterRow[];
-      let num: number;
-      if (typeVal === "Bab") {
-        num = Number(body.chapter_number) || 1;
-        if (!Number.isInteger(num) || num < 1) {
-          return badRequest(origin, "Nomor bab harus angka 1 atau lebih.");
-        }
-        if (
-          (existing || []).some((c) =>
-            (c.chapter_type as string) === "Bab" &&
-            Number(c.chapter_number) === num
-          )
-        ) {
-          return badRequest(
-            origin,
-            "Nomor bab " + num + " sudah dipakai. Pilih nomor lain.",
-          );
-        }
-      } else {
-        // Prolog/Epilog/Interlude: nomor hanya kunci urut, tidak
-        // ditampilkan — isi otomatis nomor berikutnya.
-        num = (existing || []).reduce(
-          (m, c) => Math.max(m, Number(c.chapter_number) || 0),
-          0,
-        ) + 1;
+      if (
+        (existing || []).some((c) => Number(c.chapter_number) === num)
+      ) {
+        return badRequest(
+          origin,
+          "Nomor bab " + num + " sudah dipakai. Pilih nomor lain.",
+        );
       }
       const rows = await sbJson("chapters", {
         method: "POST",
         body: JSON.stringify({
           novel_id: body.novel_id,
           chapter_number: num,
-          chapter_type: typeVal,
           title: String(body.title).slice(0, 120),
           content: String(body.content),
           status: "approved",
@@ -566,9 +541,8 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- PATCH /api/chapters/:id ----
        Edit bab yang sudah terbit (hanya pemilik novelnya).
-       Jenis bab (Bab/Prolog/Epilog/Interlude) bisa diubah.
-       Isi bab tetap minimal 1500 kata. Nomor bab tidak bisa
-       diubah lewat edit. */
+       Judul dan isi bab bisa diubah. Isi bab tetap minimal
+       1500 kata. Nomor bab tidak bisa diubah lewat edit. */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
@@ -596,36 +570,6 @@ async function handler(request: Request): Promise<Response> {
         );
       }
       const patch: Record<string, unknown> = {};
-      if (body.chapter_type !== undefined) {
-        const ct = String(body.chapter_type);
-        if (!CHAPTER_TYPES.includes(ct)) {
-          return badRequest(
-            origin,
-            "Jenis bab harus Bab, Prolog, Epilog, atau Interlude.",
-          );
-        }
-        if (ct === "Bab") {
-          // Nomor bab yang tersimpan tidak boleh bentrok dengan
-          // Bab lain di novel yang sama.
-          const sibRows = await sbJson(
-            "chapters?select=id,chapter_number,chapter_type&novel_id=eq." +
-              encodeURIComponent(String(ch.novel_id)),
-          ) as ChapterRow[];
-          const clash = (sibRows || []).some((s) =>
-            String(s.id) !== String(chapterId) &&
-            (s.chapter_type as string) === "Bab" &&
-            Number(s.chapter_number) === Number(ch.chapter_number)
-          );
-          if (clash) {
-            return badRequest(
-              origin,
-              "Nomor bab " + Number(ch.chapter_number) +
-                " sudah dipakai Bab lain di novel ini.",
-            );
-          }
-        }
-        patch.chapter_type = ct;
-      }
       if (body.title !== undefined) {
         if (!String(body.title).trim()) {
           return badRequest(origin, "Judul bab wajib diisi.");
