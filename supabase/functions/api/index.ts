@@ -943,6 +943,8 @@ async function handler(request: Request): Promise<Response> {
             ? author.display_name
             : String(body.display_name).trim(),
           bio: author ? ((author.bio as string) || "") : "",
+          avatar_url: author ? ((author.avatar_url as string) || "") : "",
+          banner_url: author ? ((author.banner_url as string) || "") : "",
           author_id: author ? author.id : null,
           token: "sess_" + randomHex(24),
         },
@@ -962,7 +964,7 @@ async function handler(request: Request): Promise<Response> {
       }
       const username = String(body.username).toLowerCase();
       const rows = await sbJson(
-        "authors?select=id,username,display_name,bio,password_hash,salt&username=eq." +
+        "authors?select=id,username,display_name,bio,avatar_url,banner_url,password_hash,salt&username=eq." +
           encodeURIComponent(username),
       ) as NovelRow[];
       if (!rows || !rows.length) {
@@ -983,6 +985,8 @@ async function handler(request: Request): Promise<Response> {
           username: author.username,
           display_name: author.display_name,
           bio: (author.bio as string) || "",
+          avatar_url: (author.avatar_url as string) || "",
+          banner_url: (author.banner_url as string) || "",
           author_id: author.id,
           token: "sess_" + randomHex(24),
         },
@@ -1158,7 +1162,7 @@ async function handler(request: Request): Promise<Response> {
         return badRequest(origin, "author_id wajib diisi.");
       }
       const rows = await sbJson(
-        "authors?select=display_name,bio&id=eq." +
+        "authors?select=display_name,bio,avatar_url,banner_url&id=eq." +
           encodeURIComponent(String(body.author_id)),
       ) as Record<string, unknown>[];
       if (!rows || !rows.length) {
@@ -1171,6 +1175,21 @@ async function handler(request: Request): Promise<Response> {
       const bio = body.bio !== undefined
         ? String(body.bio).slice(0, 500)
         : ((cur.bio as string) || "");
+      const cleanUrl = (v: unknown): string | null => {
+        if (v === undefined || v === null || v === "") return "";
+        if (typeof v !== "string") return null;
+        const u = v.trim().slice(0, 500);
+        return /^https?:\/\//.test(u) ? u : null;
+      };
+      const avatarUrl = body.avatar_url !== undefined
+        ? cleanUrl(body.avatar_url)
+        : ((cur.avatar_url as string) || "");
+      const bannerUrl = body.banner_url !== undefined
+        ? cleanUrl(body.banner_url)
+        : ((cur.banner_url as string) || "");
+      if (avatarUrl === null || bannerUrl === null) {
+        return badRequest(origin, "URL gambar profil / sampul tidak valid.");
+      }
       if (!displayName) {
         return badRequest(origin, "Nama tampilan wajib diisi.");
       }
@@ -1180,6 +1199,8 @@ async function handler(request: Request): Promise<Response> {
           p_author_id: body.author_id,
           p_display_name: displayName,
           p_bio: bio,
+          p_avatar_url: avatarUrl,
+          p_banner_url: bannerUrl,
         }),
       });
       if (!res.ok) {
@@ -1189,7 +1210,7 @@ async function handler(request: Request): Promise<Response> {
           origin,
         );
       }
-      return json({ ok: true, display_name: displayName, bio }, 200, origin);
+      return json({ ok: true, display_name: displayName, bio, avatar_url: avatarUrl, banner_url: bannerUrl }, 200, origin);
     }
 
     /* ---- PATCH /api/auth/password ----
