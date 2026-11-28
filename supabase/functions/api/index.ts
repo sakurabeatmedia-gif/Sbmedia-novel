@@ -40,9 +40,11 @@
      POST /api/novels                 kirim novel baru (langsung tayang; status ikut body;
                                        boleh sertakan chapters sekaligus — bila satu bagian
                                        gagal, novel dibatalkan supaya tidak ada novel tanpa bab)
-     POST /api/chapters               kirim bagian baru (langsung tayang, tanpa batas kata)
+     POST /api/chapters               kirim bagian baru (langsung tayang; minimal 1.000 kata; hanya pemilik novel)
      PATCH /api/novels/:id             edit novel yang sudah terbit (hanya pemilik)
      PATCH /api/chapters/:id           edit bab yang sudah terbit (hanya pemilik)
+     DELETE /api/novels/:id            hapus novel beserta babnya (hanya pemilik)
+     DELETE /api/chapters/:id          hapus satu bab (hanya pemilik novelnya)
      POST /api/reviews                kirim ulasan baru
      POST /api/comments               kirim komentar baru
      POST /api/upload-cover           unggah sampul novel (multipart)
@@ -544,6 +546,46 @@ async function handler(request: Request): Promise<Response> {
       return json({ id: novelId }, 200, origin);
     }
 
+    /* ---- DELETE /api/novels/:id ----
+       Hapus novel beserta semua babnya (hanya pemilik).
+       author_id dikirim lewat query (?author_id=...).
+       Bab dan ulasan ikut terhapus (ON DELETE CASCADE). */
+    if (
+      request.method === "DELETE" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "novels"
+    ) {
+      const novelId = decodeURIComponent(parts[2]);
+      const authorId = new URL(request.url).searchParams.get("author_id");
+      if (!authorId) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const rows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(novelId),
+      ) as NovelRow[];
+      const novel = rows && rows[0] ? rows[0] : null;
+      if (!novel) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (String(novel.author_id) !== String(authorId)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa menghapusnya.",
+        );
+      }
+      // Bersihkan data terkait yang tidak ikut CASCADE (abaikan bila gagal).
+      for (const t of ["comments", "bookmarks", "likes"]) {
+        try {
+          await sbJson(t + "?novel_id=eq." + encodeURIComponent(novelId), {
+            method: "DELETE",
+          });
+        } catch { /* abaikan */ }
+      }
+      await sbJson("novels?id=eq." + encodeURIComponent(novelId), {
+        method: "DELETE",
+      });
+      return json({ id: novelId }, 200, origin);
+    }
+
     /* ---- POST /api/chapters ---- */
     if (
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
@@ -554,6 +596,22 @@ async function handler(request: Request): Promise<Response> {
         return badRequest(
           origin,
           "novel_id, judul, dan isi wajib diisi.",
+        );
+      }
+      if (!body.author_id) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const nRows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(String(body.novel_id)),
+      ) as NovelRow[];
+      const novel = nRows && nRows[0] ? nRows[0] : null;
+      if (!novel) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (String(novel.author_id) !== String(body.author_id)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa menambah bab.",
         );
       }
       if (countWords(String(body.content)) < MIN_CHAPTER_WORDS) {
@@ -630,6 +688,41 @@ async function handler(request: Request): Promise<Response> {
       await sbJson("chapters?id=eq." + encodeURIComponent(chapterId), {
         method: "PATCH",
         body: JSON.stringify(patch),
+      });
+      return json({ id: chapterId }, 200, origin);
+    }
+
+    /* ---- DELETE /api/chapters/:id ----
+       Hapus satu bab (hanya pemilik novelnya).
+       author_id dikirim lewat query (?author_id=...). */
+    if (
+      request.method === "DELETE" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chapters"
+    ) {
+      const chapterId = decodeURIComponent(parts[2]);
+      const authorId = new URL(request.url).searchParams.get("author_id");
+      if (!authorId) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const chRows = await sbJson(
+        "chapters?id=eq." + encodeURIComponent(chapterId),
+      ) as ChapterRow[];
+      const ch = chRows && chRows[0] ? chRows[0] : null;
+      if (!ch) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const nRows = await sbJson(
+        "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
+      ) as NovelRow[];
+      const novel = nRows && nRows[0] ? nRows[0] : null;
+      if (!novel || String(novel.author_id) !== String(authorId)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa menghapus bab ini.",
+        );
+      }
+      await sbJson("chapters?id=eq." + encodeURIComponent(chapterId), {
+        method: "DELETE",
       });
       return json({ id: chapterId }, 200, origin);
     }

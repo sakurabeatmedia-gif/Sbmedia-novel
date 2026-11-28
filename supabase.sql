@@ -147,8 +147,11 @@ create policy "novels_insert" on public.novels
 create policy "novels_update" on public.novels
   for update using (status = 'approved')
   with check (status = 'approved');
--- Update / hapus hanya manual dari Dashboard pemilik (tidak ada
--- policy untuk anon, jadi hanya pemilik yang bisa).
+-- Pemilik boleh menghapus novelnya (Edge Function memeriksa
+-- author_id sebelum delete; bab dan ulasan ikut terhapus
+-- lewat ON DELETE CASCADE).
+create policy "novels_delete" on public.novels
+  for delete using (status = 'approved');
 
 -- ---------- Kebijakan: chapters ----------
 -- Siapa pun boleh membaca bab dari novel yang sudah disetujui.
@@ -168,6 +171,10 @@ create policy "chapters_insert" on public.chapters
 create policy "chapters_update" on public.chapters
   for update using (status = 'approved')
   with check (status = 'approved');
+-- Pemilik boleh menghapus bab novelnya (Edge Function memeriksa
+-- author_id novelnya sebelum delete).
+create policy "chapters_delete" on public.chapters
+  for delete using (status = 'approved');
 
 -- ---------- Kebijakan: reviews ----------
 -- Siapa pun boleh membaca ulasan yang sudah disetujui.
