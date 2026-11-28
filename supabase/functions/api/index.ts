@@ -500,32 +500,26 @@ async function handler(request: Request): Promise<Response> {
       if (!body || !body.novel_id || !body.title || !body.content) {
         return badRequest(
           origin,
-          "novel_id, judul bab, dan isi bab wajib diisi.",
+          "novel_id, judul, dan isi wajib diisi.",
         );
       }
       if (countWords(body.content) < MIN_CHAPTER_WORDS) {
         return badRequest(
           origin,
-          "Isi bab minimal 1500 kata (saat ini baru " +
+          "Isi minimal 1500 kata (saat ini baru " +
             countWords(body.content) + " kata).",
         );
       }
-      const num = Number(body.chapter_number) || 1;
-      if (!Number.isInteger(num) || num < 1) {
-        return badRequest(origin, "Nomor bab harus angka 1 atau lebih.");
-      }
+      // Urutan hanya kunci internal (tidak pernah ditampilkan):
+      // tulisan baru selalu menempel di urutan terakhir.
       const existing = await sbJson(
         "chapters?select=id,chapter_number&novel_id=eq." +
           encodeURIComponent(String(body.novel_id)),
       ) as ChapterRow[];
-      if (
-        (existing || []).some((c) => Number(c.chapter_number) === num)
-      ) {
-        return badRequest(
-          origin,
-          "Nomor bab " + num + " sudah dipakai. Pilih nomor lain.",
-        );
-      }
+      const num = (existing || []).reduce(
+        (m, c) => Math.max(m, Number(c.chapter_number) || 0),
+        0,
+      ) + 1;
       const rows = await sbJson("chapters", {
         method: "POST",
         body: JSON.stringify({
@@ -540,9 +534,9 @@ async function handler(request: Request): Promise<Response> {
     }
 
     /* ---- PATCH /api/chapters/:id ----
-       Edit bab yang sudah terbit (hanya pemilik novelnya).
-       Judul dan isi bab bisa diubah. Isi bab tetap minimal
-       1500 kata. Nomor bab tidak bisa diubah lewat edit. */
+       Edit tulisan yang sudah terbit (hanya pemilik novelnya).
+       Judul dan isi bisa diubah. Isi tetap minimal
+       1500 kata. */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
@@ -572,7 +566,7 @@ async function handler(request: Request): Promise<Response> {
       const patch: Record<string, unknown> = {};
       if (body.title !== undefined) {
         if (!String(body.title).trim()) {
-          return badRequest(origin, "Judul bab wajib diisi.");
+          return badRequest(origin, "Judul wajib diisi.");
         }
         patch.title = String(body.title).slice(0, 120);
       }
@@ -580,7 +574,7 @@ async function handler(request: Request): Promise<Response> {
         if (countWords(body.content) < MIN_CHAPTER_WORDS) {
           return badRequest(
             origin,
-            "Isi bab minimal 1500 kata (saat ini baru " +
+            "Isi minimal 1500 kata (saat ini baru " +
               countWords(body.content) + " kata).",
           );
         }
