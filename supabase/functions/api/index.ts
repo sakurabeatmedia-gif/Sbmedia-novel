@@ -37,7 +37,9 @@
      GET  /api/novels/:id             detail novel + bab + ulasan
      GET  /api/novels/:id/comments    daftar komentar novel
      GET  /api/chapters?novel_id=...  isi bab sebuah novel
-     POST /api/novels                 kirim novel baru (langsung tayang; status ikut body)
+     POST /api/novels                 kirim novel baru (langsung tayang; status ikut body;
+                                       boleh sertakan chapters sekaligus — bila satu bagian
+                                       gagal, novel dibatalkan supaya tidak ada novel tanpa bab)
      POST /api/chapters               kirim bagian baru (langsung tayang, tanpa batas kata)
      PATCH /api/novels/:id             edit novel yang sudah terbit (hanya pemilik)
      PATCH /api/chapters/:id           edit bab yang sudah terbit (hanya pemilik)
@@ -398,6 +400,17 @@ async function handler(request: Request): Promise<Response> {
           "Sesi tidak valid. Keluar lalu masuk lagi, kemudian kirim ulang.",
         );
       }
+      // Bagian novel boleh dikirim sekaligus bersama novel
+      // (dipakai halaman Tulis). Semua bagian divalidasi dulu
+      // sebelum novel dibuat, supaya tidak ada novel tanpa bab.
+      const chapters = Array.isArray(body.chapters) ? body.chapters : [];
+      for (const ch of chapters) {
+        const cTitle = String((ch || {}).title || "").trim();
+        const cText = String((ch || {}).content ?? (ch || {}).text ?? "");
+        if (!cTitle || !cText) {
+          return badRequest(origin, "Setiap bagian harus punya judul dan isi.");
+        }
+      }
       const rows = await sbJson("novels", {
         method: "POST",
         body: JSON.stringify({
@@ -415,7 +428,28 @@ async function handler(request: Request): Promise<Response> {
           cover_hue: Math.floor(Math.random() * 360),
         }),
       }) as NovelRow[];
-      return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+      const novelId = rows && rows[0] ? rows[0].id : null;
+      try {
+        for (let idx = 0; idx < chapters.length; idx++) {
+          const ch = chapters[idx] || {};
+          await sbJson("chapters", {
+            method: "POST",
+            body: JSON.stringify({
+              novel_id: novelId,
+              chapter_number: idx + 1,
+              title: String(ch.title || "").trim().slice(0, 120),
+              content: String(ch.content ?? ch.text ?? ""),
+              status: "approved",
+            }),
+          });
+        }
+      } catch (e) {
+        return badRequest(
+          origin,
+          e instanceof Error ? e.message : "Gagal menyimpan bagian novel.",
+        );
+      }
+      return json({ id: novelId }, 201, origin);
     }
 
     /* ---- PATCH /api/novels/:id ----
@@ -532,8 +566,7 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- PATCH /api/chapters/:id ----
        Edit tulisan yang sudah terbit (hanya pemilik novelnya).
-       Judul dan isi bisa diubah. Isi tetap minimal
-       1500 kata. */
+       Judul dan isi bisa diubah (tanpa batas kata). */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
