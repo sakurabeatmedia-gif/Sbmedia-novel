@@ -267,9 +267,9 @@ function normalizeParts(url: URL): string[] {
 }
 
 /* Username yang boleh masuk CMS (pisah koma). Bisa diubah lewat
-   secret ADMIN_USERNAMES; bila tidak di-set, hanya karina_imuet
-   (akun yang dipakai pengguna di situs). */
-const ADMIN_USERNAMES = (Deno.env.get("ADMIN_USERNAMES") || "karina_imuet")
+   secret ADMIN_USERNAMES; bila tidak di-set, hanya fikri
+   (akun pemilik; BUKAN akun penulis seperti karina_imuet). */
+const ADMIN_USERNAMES = (Deno.env.get("ADMIN_USERNAMES") || "fikri")
   .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 /* Ambil author_id dari body/query lalu periksa apakah username-nya
