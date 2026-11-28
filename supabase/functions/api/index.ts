@@ -35,15 +35,23 @@
    Endpoint:
      GET  /api/novels                 daftar novel (approved)
      GET  /api/novels/:id             detail novel + bab + ulasan
+     GET  /api/novels/:id/comments    daftar komentar novel
      GET  /api/chapters?novel_id=...  isi bab sebuah novel
-     POST /api/novels                 kirim novel baru (langsung tayang)
-     POST /api/chapters               kirim bab baru (langsung tayang, min. 1500 kata)
+     POST /api/novels                 kirim novel baru (langsung tayang; status ikut body)
+     POST /api/chapters               kirim bagian baru (langsung tayang, tanpa batas kata)
      PATCH /api/novels/:id             edit novel yang sudah terbit (hanya pemilik)
-     PATCH /api/chapters/:id           edit bab yang sudah terbit (hanya pemilik, min. 1500 kata)
+     PATCH /api/chapters/:id           edit bab yang sudah terbit (hanya pemilik)
      POST /api/reviews                kirim ulasan baru
+     POST /api/comments               kirim komentar baru
      POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
      POST /api/auth/login             masuk akun penulis
+     PATCH /api/auth/profile          ubah nama tampilan & bio
+     PATCH /api/auth/password         ganti kata sandi
+     GET  /api/bookmarks?author_id=.. daftar bookmark penulis
+     POST /api/bookmarks/toggle       tambah/hapus bookmark
+     GET  /api/likes?author_id=..     daftar like penulis
+     POST /api/likes/toggle           tambah/hapus like
      POST /api/reads/:id              tambah hitungan baca
 
    Auth di sini adalah AUTH SEDERHANA UNTUK MVP, bukan auth
@@ -132,7 +140,6 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
 }
 
 /* ---------- Validasi ---------- */
-const MIN_CHAPTER_WORDS = 1500;
 /* Genre: 1-4 genre per novel. Boleh dari daftar baku, boleh
    ditulis sendiri oleh penulis ("Lainnya" yang ambigu tidak
    dipakai lagi). Menerima array maupun string dipisah koma. */
@@ -162,12 +169,9 @@ function parseGenres(body: Record<string, unknown>): string[] | null {
     seen.add(k);
     return true;
   });
-  if (list.length < 1 || list.length > 4) return null;
+  if (list.length < 1 || list.length > 10) return null;
   if (list.some((g) => g.length > 30)) return null;
   return list;
-}
-function countWords(s: unknown): number {
-  return String(s || '').trim().split(/\s+/).filter(Boolean).length;
 }
 function isValidUsername(u: unknown): boolean {
   return typeof u === "string" && /^[a-zA-Z0-9_]{3,}$/.test(u);
@@ -385,7 +389,7 @@ async function handler(request: Request): Promise<Response> {
       if (!genres) {
         return badRequest(
           origin,
-          "Pilih 1 sampai 4 genre (boleh menulis genre sendiri).",
+          "Pilih 1 sampai 10 genre (boleh menulis genre sendiri).",
         );
       }
       if (!body.author_id) {
@@ -407,7 +411,7 @@ async function handler(request: Request): Promise<Response> {
             ? String(body.cover_url).slice(0, 500)
             : null,
           status: "approved",
-          novel_status: "Berlanjut",
+          novel_status: body.novel_status === "Tamat" ? "Tamat" : "Berlanjut",
           cover_hue: Math.floor(Math.random() * 360),
         }),
       }) as NovelRow[];
@@ -454,7 +458,7 @@ async function handler(request: Request): Promise<Response> {
         if (!genres) {
           return badRequest(
             origin,
-            "Pilih 1 sampai 4 genre (boleh menulis genre sendiri).",
+            "Pilih 1 sampai 10 genre (boleh menulis genre sendiri).",
           );
         }
         patch.genre = genres[0];
@@ -501,13 +505,6 @@ async function handler(request: Request): Promise<Response> {
         return badRequest(
           origin,
           "novel_id, judul, dan isi wajib diisi.",
-        );
-      }
-      if (countWords(body.content) < MIN_CHAPTER_WORDS) {
-        return badRequest(
-          origin,
-          "Isi minimal 1500 kata (saat ini baru " +
-            countWords(body.content) + " kata).",
         );
       }
       // Urutan hanya kunci internal (tidak pernah ditampilkan):
@@ -571,13 +568,6 @@ async function handler(request: Request): Promise<Response> {
         patch.title = String(body.title).slice(0, 120);
       }
       if (body.content !== undefined) {
-        if (countWords(body.content) < MIN_CHAPTER_WORDS) {
-          return badRequest(
-            origin,
-            "Isi minimal 1500 kata (saat ini baru " +
-              countWords(body.content) + " kata).",
-          );
-        }
         patch.content = String(body.content);
       }
       if (Object.keys(patch).length === 0) {
@@ -731,6 +721,7 @@ async function handler(request: Request): Promise<Response> {
           display_name: author
             ? author.display_name
             : String(body.display_name).trim(),
+          bio: author ? ((author.bio as string) || "") : "",
           author_id: author ? author.id : null,
           token: "sess_" + randomHex(24),
         },
@@ -750,7 +741,7 @@ async function handler(request: Request): Promise<Response> {
       }
       const username = String(body.username).toLowerCase();
       const rows = await sbJson(
-        "authors?select=id,username,display_name,password_hash,salt&username=eq." +
+        "authors?select=id,username,display_name,bio,password_hash,salt&username=eq." +
           encodeURIComponent(username),
       ) as NovelRow[];
       if (!rows || !rows.length) {
@@ -770,12 +761,248 @@ async function handler(request: Request): Promise<Response> {
         {
           username: author.username,
           display_name: author.display_name,
+          bio: (author.bio as string) || "",
           author_id: author.id,
           token: "sess_" + randomHex(24),
         },
         200,
         origin,
       );
+    }
+
+    /* ---- GET /api/novels/:id/comments ---- */
+    if (
+      request.method === "GET" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "comments"
+    ) {
+      const novelId = decodeURIComponent(parts[2]);
+      const rows = await sbJson(
+        "comments?select=id,author_name,content,created_at&novel_id=eq." +
+          encodeURIComponent(novelId) +
+          "&status=eq.approved&order=created_at.asc",
+      ) as Record<string, unknown>[];
+      return json(
+        (rows || []).map((r) => ({
+          id: r.id,
+          name: r.author_name,
+          content: r.content,
+          date: ((r.created_at as string) || "").slice(0, 10),
+        })),
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/comments ---- */
+    if (
+      request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "comments"
+    ) {
+      const body = await readJsonBody(request);
+      if (!body || !body.novel_id || !body.author_id || !body.content) {
+        return badRequest(
+          origin,
+          "Novel, penulis, dan isi komentar wajib diisi.",
+        );
+      }
+      if (!String(body.content).trim()) {
+        return badRequest(origin, "Isi komentar wajib diisi.");
+      }
+      const authors = await sbJson(
+        "authors?select=display_name&id=eq." +
+          encodeURIComponent(String(body.author_id)),
+      ) as Record<string, unknown>[];
+      const name = authors && authors[0]
+        ? String(authors[0].display_name)
+        : "Anonim";
+      const rows = await sbJson("comments", {
+        method: "POST",
+        body: JSON.stringify({
+          novel_id: body.novel_id,
+          author_id: body.author_id,
+          author_name: name.slice(0, 80),
+          content: String(body.content).slice(0, 1000),
+          status: "approved",
+        }),
+      }) as Record<string, unknown>[];
+      return json({ id: rows && rows[0] ? rows[0].id : null }, 201, origin);
+    }
+
+    /* ---- GET /api/bookmarks?author_id=... ---- */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "bookmarks"
+    ) {
+      const authorId = url.searchParams.get("author_id");
+      if (!authorId) {
+        return badRequest(origin, "Parameter author_id wajib diisi.");
+      }
+      const rows = await sbJson(
+        "bookmarks?select=novel_id&author_id=eq." +
+          encodeURIComponent(authorId),
+      ) as Record<string, unknown>[];
+      return json(
+        { novel_ids: (rows || []).map((r) => r.novel_id) },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/bookmarks/toggle ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "bookmarks" && parts[2] === "toggle"
+    ) {
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id || !body.novel_id) {
+        return badRequest(origin, "author_id dan novel_id wajib diisi.");
+      }
+      const q = "author_id=eq." + encodeURIComponent(String(body.author_id)) +
+        "&novel_id=eq." + encodeURIComponent(String(body.novel_id));
+      const existing = await sbJson(
+        "bookmarks?select=novel_id&" + q,
+      ) as Record<string, unknown>[];
+      if (existing && existing.length) {
+        await sbJson("bookmarks?" + q, { method: "DELETE" });
+        return json({ bookmarked: false }, 200, origin);
+      }
+      await sbJson("bookmarks", {
+        method: "POST",
+        body: JSON.stringify({
+          author_id: body.author_id,
+          novel_id: body.novel_id,
+        }),
+      });
+      return json({ bookmarked: true }, 200, origin);
+    }
+
+    /* ---- GET /api/likes?author_id=... ---- */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "likes"
+    ) {
+      const authorId = url.searchParams.get("author_id");
+      if (!authorId) {
+        return badRequest(origin, "Parameter author_id wajib diisi.");
+      }
+      const rows = await sbJson(
+        "likes?select=novel_id&author_id=eq." +
+          encodeURIComponent(authorId),
+      ) as Record<string, unknown>[];
+      return json(
+        { novel_ids: (rows || []).map((r) => r.novel_id) },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/likes/toggle ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "likes" && parts[2] === "toggle"
+    ) {
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id || !body.novel_id) {
+        return badRequest(origin, "author_id dan novel_id wajib diisi.");
+      }
+      const q = "author_id=eq." + encodeURIComponent(String(body.author_id)) +
+        "&novel_id=eq." + encodeURIComponent(String(body.novel_id));
+      const existing = await sbJson(
+        "likes?select=novel_id&" + q,
+      ) as Record<string, unknown>[];
+      if (existing && existing.length) {
+        await sbJson("likes?" + q, { method: "DELETE" });
+        return json({ liked: false }, 200, origin);
+      }
+      await sbJson("likes", {
+        method: "POST",
+        body: JSON.stringify({
+          author_id: body.author_id,
+          novel_id: body.novel_id,
+        }),
+      });
+      return json({ liked: true }, 200, origin);
+    }
+
+    /* ---- PATCH /api/auth/profile ----
+       Ubah nama tampilan & bio. authors tidak punya policy
+       update untuk anon, jadi perubahan lewat fungsi
+       security-definer update_author_profile (lihat SQL). */
+    if (
+      request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "profile"
+    ) {
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id) {
+        return badRequest(origin, "author_id wajib diisi.");
+      }
+      const rows = await sbJson(
+        "authors?select=display_name,bio&id=eq." +
+          encodeURIComponent(String(body.author_id)),
+      ) as Record<string, unknown>[];
+      if (!rows || !rows.length) {
+        return json({ error: "Akun tidak ditemukan." }, 404, origin);
+      }
+      const cur = rows[0];
+      const displayName = body.display_name !== undefined
+        ? String(body.display_name).trim().slice(0, 80)
+        : String(cur.display_name);
+      const bio = body.bio !== undefined
+        ? String(body.bio).slice(0, 500)
+        : ((cur.bio as string) || "");
+      if (!displayName) {
+        return badRequest(origin, "Nama tampilan wajib diisi.");
+      }
+      const res = await sbFetch("rpc/update_author_profile", {
+        method: "POST",
+        body: JSON.stringify({
+          p_author_id: body.author_id,
+          p_display_name: displayName,
+          p_bio: bio,
+        }),
+      });
+      if (!res.ok) {
+        return json(
+          { error: "Gagal menyimpan perubahan profil." },
+          500,
+          origin,
+        );
+      }
+      return json({ ok: true, display_name: displayName, bio }, 200, origin);
+    }
+
+    /* ---- PATCH /api/auth/password ----
+       Ganti kata sandi. Hash dihitung di sini, disimpan lewat
+       fungsi security-definer change_author_password. */
+    if (
+      request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "password"
+    ) {
+      const body = await readJsonBody(request);
+      if (!body || !body.author_id || !isValidPassword(body.new_password)) {
+        return badRequest(
+          origin,
+          "Kata sandi baru minimal 6 karakter.",
+        );
+      }
+      const salt = randomHex(16);
+      const hash = await sha256Hex(salt + String(body.new_password));
+      const res = await sbFetch("rpc/change_author_password", {
+        method: "POST",
+        body: JSON.stringify({
+          p_author_id: body.author_id,
+          p_password_hash: hash,
+          p_salt: salt,
+        }),
+      });
+      if (!res.ok) {
+        return json(
+          { error: "Gagal mengganti kata sandi." },
+          500,
+          origin,
+        );
+      }
+      return json({ ok: true }, 200, origin);
     }
 
     /* ---- POST /api/reads/:id ---- */
