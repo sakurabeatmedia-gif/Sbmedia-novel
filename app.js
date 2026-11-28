@@ -1123,7 +1123,7 @@ async function renderAddChapter(novelId) {
     '<div class="page-head"><h1>Tambah Bab — ' + esc(novel.title) + '</h1><p>Sinopsis dan sampul sudah ada dari tahap awal, jadi di sini cukup tulis bab barunya.</p></div>' +
     '<form class="form-card" id="addChapterForm" novalidate>' +
     '<div id="addChapterMsg"></div>' +
-    '<div class="form-row two"><div><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextNum + '"><p class="hint">Kamu yang menentukan nomor babnya.</p></div>' +
+    '<div class="form-row two"><div><label for="acNumber">Nomor Bab <span class="req">*</span></label><input id="acNumber" type="number" min="1" step="1" required value="' + nextNum + '"><p class="hint">Kamu yang menentukan nomor babnya — ini menentukan urutan bab.</p></div>' +
     '<div><label for="acTitle">Judul Bab <span class="req">*</span></label><input id="acTitle" required maxlength="120" placeholder="Judul bab"></div></div>' +
     '<div class="form-row"><label for="acContent">Isi Bab <span class="req">*</span></label><textarea id="acContent" required style="min-height:260px" placeholder="Tulis isi bab di sini. Pisahkan paragraf dengan baris kosong."></textarea><p class="hint"><span id="acCount">0 kata</span> — minimal 1500 kata per bab.</p></div>' +
     '<button class="btn btn-primary" type="submit">Terbitkan Bab</button></form>';
