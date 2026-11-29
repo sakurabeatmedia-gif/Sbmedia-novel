@@ -6,6 +6,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nara Novel - Baca & Tulis Novel | SB_Media</title>
+<meta name="description" content="Nara Novel — platform baca dan tulis novel gratis 100% tanpa koin oleh SB_Media. Baca 150+ novel gratis, tulis dan terbitkan novelmu sendiri.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nara Novel">
+<meta property="og:title" content="Nara Novel - Baca & Tulis Novel Gratis | SB_Media">
+<meta property="og:description" content="Platform baca dan tulis novel gratis 100% tanpa koin oleh SB_Media. Baca 150+ novel gratis, tulis dan terbitkan novelmu sendiri.">
+<meta property="og:url" content="https://novel.sbmedia.my.id/">
+<meta property="og:locale" content="id_ID">
+<meta property="og:image" content="https://omjfsrkzhmmfwxhrpvww.supabase.co/storage/v1/object/public/covers/9dfe2875-1eed-470b-9b32-c0048792daa2.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nara Novel - Baca & Tulis Novel Gratis | SB_Media">
+<meta name="twitter:description" content="Platform baca dan tulis novel gratis 100% tanpa koin oleh SB_Media.">
+<link rel="canonical" href="https://novel.sbmedia.my.id/beranda">
 <style>
 *{box-sizing:border-box}:root{--purple:#7c3aed;--pink:#ec4899;--bg:#fff7fb;--card:#fff;--text:#1e1b2e;--muted:#6b7280;--line:#f1e6f5}
 body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--text)}
@@ -187,6 +199,7 @@ function closeRouteModal(id){
 }
 function renderRoute(path){
   _fromRoute=true;
+  let cn=document.querySelector('link[rel="canonical"]');if(cn)cn.href='https://novel.sbmedia.my.id'+(path==='/'?'/beranda':path);
   try{
     document.querySelectorAll('.modal.open').forEach(m=>{if(m.id!=='writerModal')m.classList.remove('open');});
     document.body.style.overflow='';
