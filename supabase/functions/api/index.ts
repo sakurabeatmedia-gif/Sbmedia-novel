@@ -198,6 +198,14 @@ const SUPABASE_SERVICE_ROLE_KEY =
 const COIN_VALUE_RP = 100;
 const REFERRAL_REWARD_RATE = 0.10;
 const REFERRAL_REWARD_MAX_COINS = 100;
+/* Nilai tukar diamond (model dua mata uang, keputusan FINAL
+   user 2026-12-01): 3 diamond = 1 koin. SATU-SATUNYA tempat
+   angka tukar ini ditulis di Edge — jangan sebar angka 3
+   mentah untuk konversi di tempat lain. Cerminan di DB:
+   public.diamond_per_koin() (migrasi diamonds). Diamond =
+   mata uang gratisan HANYA dari misi; tidak bisa dibeli,
+   tidak bisa ditukar jadi koin, tidak kedaluwarsa. */
+const DIAMOND_PER_KOIN = 3;
 /* Login Google (OAuth 2.0 Authorization Code Flow, tanpa
    library): client ID/secret HANYA dari secrets Edge Function,
    tidak pernah hardcode. Redirect URI harus persis sama dengan
@@ -3310,28 +3318,56 @@ async function handler(request: Request): Promise<Response> {
       return json({ ok: true, application: row }, 200, origin);
     }
 
-    /* ---- Koin, misi harian & referral (migrasi 2026-12-01-coins) ----
+    /* ---- Koin, diamond, misi harian & referral ----
        Pola sama seperti kontrak: RPC SECURITY DEFINER lewat
        tryRpc; bila RPC belum ada (migrasi belum dijalankan),
        jawab 503 yang jujur "belum aktif", bukan error samar.
-       1 koin = Rp100 (COIN_VALUE_RP). Validasi misi selalu di
-       sisi server (RPC): progres baca dari akumulasi server,
-       like/komentar harus benar-benar ada hari ini, satu klaim
-       per misi per hari. Check-in = siklus 7 hari: hari 1,2,4,
-       5,6 = 1 koin; hari 3 & 7 = 3 koin; bolos = streak reset.
+       1 koin = Rp100 (COIN_VALUE_RP). DUA MATA UANG sejak
+       v=20261201n: koin = berbayar (top-up + referral);
+       diamond = gratisan HANYA dari misi, 3 diamond = 1 koin
+       (DIAMOND_PER_KOIN) — tidak bisa dibeli, tidak bisa
+       ditukar jadi koin, tidak kedaluwarsa. Misi memberi
+       DIAMOND (claim_mission versi migrasi diamonds).
+       Validasi misi selalu di sisi server (RPC): progres baca
+       dari akumulasi server, satu klaim per misi per hari.
+       Check-in = siklus 7 hari: hari 1,2,4,5,6 = 1 diamond;
+       hari 3 & 7 = 3 diamond; bolos = streak reset.
        Referral: hadiah 10% top-up pertama teman (maks 100
        koin) — dihitung RPC grant_referral_reward, dipanggil
        endpoint top-up nanti; endpoint ini TIDAK memberi hadiah. */
     const COINS_503 =
       "Fitur koin & misi belum aktif. Jalankan migrasi supabase-migration-2026-12-01-coins.sql dulu.";
+    const DIAMONDS_503 =
+      "Fitur diamond belum aktif. Jalankan migrasi supabase-migration-2026-12-01-diamonds.sql dulu.";
 
-    /* ---- GET /api/coins/balance ---- */
+    /* ---- GET /api/coins/balance ----
+       Mengembalikan saldo KOIN + DIAMOND + nilai tukar.
+       get_wallet (migrasi diamonds) adalah sumber utama;
+       bila migrasi diamond belum jalan, fallback ke
+       get_coin_balance (koin saja, diamond = 0). */
     if (
       request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "coins" && parts[2] === "balance"
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const walletRows = await tryRpc("get_wallet", {
+        p_token_hash: session.token_hash,
+      }) as Record<string, unknown>[] | null;
+      if (walletRows !== null) {
+        const w = walletRows[0] || {};
+        return json(
+          {
+            balance: Number(w.balance) || 0,
+            diamond_balance: Number(w.diamond_balance) || 0,
+            diamond_per_koin: DIAMOND_PER_KOIN,
+            diamonds_active: true,
+            coin_value_rp: COIN_VALUE_RP,
+          },
+          200,
+          origin,
+        );
+      }
       const rows = await tryRpc("get_coin_balance", {
         p_token_hash: session.token_hash,
       }) as Record<string, unknown>[] | null;
@@ -3341,6 +3377,9 @@ async function handler(request: Request): Promise<Response> {
       return json(
         {
           balance: Number((rows[0] || {}).balance) || 0,
+          diamond_balance: 0,
+          diamond_per_koin: DIAMOND_PER_KOIN,
+          diamonds_active: false,
           coin_value_rp: COIN_VALUE_RP,
         },
         200,
@@ -3367,11 +3406,12 @@ async function handler(request: Request): Promise<Response> {
 
     /* Misi harian AKTIF (keputusan user 2026-12-01 03:57 WIB):
        hanya checkin + read. Misi like & komentar DIHAPUS untuk
-       mengurangi subsidi koin gratis. RPC di DB (migrasi coins)
+       mengurangi subsidi gratisan. Hadiah misi = DIAMOND sejak
+       v=20261201n (migrasi diamonds). RPC di DB (migrasi coins)
        masih berisi definisi lama — Edge yang menyaring: status
        difilter ke misi aktif, klaim di luar daftar ditolak di
        sini sebelum memanggil RPC. Fitur Like & komentar novel
-       sendiri TETAP ADA; yang dihapus hanya hadiah koin misinya. */
+       sendiri TETAP ADA; yang dihapus hanya hadiah misinya. */
     const ACTIVE_MISSIONS = ["checkin", "read"];
 
     /* ---- GET /api/missions ---- */
@@ -3388,9 +3428,11 @@ async function handler(request: Request): Promise<Response> {
         return json({ error: COINS_503 }, 503, origin);
       }
       // Hanya misi aktif yang dikembalikan (like/komentar sudah dihapus).
+      // Hadiah misi = diamond (angka reward sama seperti dulu,
+      // mata uangnya yang berubah — migrasi diamonds).
       const active = (rows || []).filter((r) =>
         ACTIVE_MISSIONS.includes(String(r.mission_key))
-      );
+      ).map((r) => ({ ...r, currency: "diamond" }));
       return json(active, 200, origin);
     }
 
@@ -3408,6 +3450,16 @@ async function handler(request: Request): Promise<Response> {
       const missionKey = String(body.mission_key);
       if (!ACTIVE_MISSIONS.includes(missionKey)) {
         return badRequest(origin, "Misi ini sudah tidak tersedia.");
+      }
+      // Klaim memberi DIAMOND — pastikan migrasi diamonds sudah
+      // jalan (get_wallet ada). Bila belum, JANGAN klaim lewat
+      // RPC lama: RPC lama memberi koin, dan itu akan salah
+      // label sebagai diamond. Jawab 503 yang jujur.
+      const walletProbe = await tryRpc("get_wallet", {
+        p_token_hash: session.token_hash,
+      });
+      if (walletProbe === null) {
+        return json({ error: DIAMONDS_503 }, 503, origin);
       }
       const res = await sbFetch("rpc/claim_mission", {
         method: "POST",
@@ -3436,11 +3488,14 @@ async function handler(request: Request): Promise<Response> {
         return json({ error: msg || "Klaim misi gagal." }, 400, origin);
       }
       const row = Array.isArray(data) && data[0] ? data[0] : {};
+      // claim_mission versi diamonds mengembalikan balance =
+      // saldo DIAMOND baru (bukan koin) — lihat migrasi.
       return json(
         {
           ok: true,
           reward: Number(row.reward) || 0,
-          balance: Number(row.balance) || 0,
+          currency: "diamond",
+          diamond_balance: Number(row.balance) || 0,
         },
         200,
         origin,

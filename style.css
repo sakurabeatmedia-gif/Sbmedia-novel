@@ -242,6 +242,12 @@ body.dark .menu-badge{background:#3a2a4d;color:#e9d5ff}
 
 /* ===== Koin Saya ===== */
 .coin-balance{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:18px;padding:22px;text-align:center;margin:16px 0}
+.wallet-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+@media(max-width:720px){.wallet-grid{grid-template-columns:1fr}}
+.wallet-grid .coin-balance,.wallet-grid .diamond-balance{margin:0}
+.diamond-balance{background:linear-gradient(135deg,#06b6d4,#3b82f6);color:#fff;border-radius:18px;padding:22px;text-align:center}
+.diamond-balance span{display:block;font-size:13px;opacity:.9}
+.diamond-balance b{display:block;font-size:42px;line-height:1.2}
 .coin-balance span{display:block;font-size:13px;opacity:.9}
 .coin-balance b{display:block;font-size:42px;line-height:1.2}
 .topup-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
