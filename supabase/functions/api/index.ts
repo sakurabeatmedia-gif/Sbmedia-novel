@@ -285,10 +285,14 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
 /* ---------- Panggil Supabase REST API dengan service-role key ----------
    Service-role key melewati RLS dan bisa membaca kolom
    password_hash/salt yang dicabut dari anon (migrasi keamanan
-   2026-12-01). Dipakai HANYA untuk membaca baris author saat
-   verifikasi kata sandi (login/ganti kata sandi) — hash yang
-   dibaca TIDAK PERNAH dikembalikan ke klien, hanya dipakai
-   verifyPasswordEdge di dalam Edge. */
+   2026-12-01). Dipakai HANYA di dalam Edge untuk: (1) membaca baris
+   author saat verifikasi kata sandi (login/ganti kata sandi) — hash
+   yang dibaca TIDAK PERNAH dikembalikan ke klien, hanya dipakai
+   verifyPasswordEdge di dalam Edge; (2) menghitung lencana status
+   pengguna (computeUserBadges) dari tabel privat contract_applications
+   dan reading_progress yang TIDAK punya kebijakan anon (RLS aktif
+   tanpa policy = anon tidak melihat apa-apa) — yang keluar ke klien
+   HANYA label hasil agregasi, tidak pernah baris mentahnya. */
 function sbServiceFetch(
   path: string,
   options?: RequestInit,
@@ -1119,6 +1123,132 @@ async function adminAuthorId(authorId: string): Promise<string | null> {
     ? String(rows[0].email || "").toLowerCase()
     : "";
   return e && e === ADMIN_EMAIL ? authorId : null;
+}
+
+/* ---------- Status/lencana pengguna — SATU sumber kebenaran ----------
+   "Penulis Nara" HANYA untuk penulis yang sudah MENJALIN KONTRAK
+   (pengajuan kontrak berstatus 'approved' di contract_applications).
+   Bukan untuk semua orang yang menerbitkan novel.
+   Nilai badge yang dikembalikan (dipakai chat, komentar, halaman
+   penulis, halaman Akun):
+     admin           = pemilik (email == ADMIN_EMAIL)
+     admin-kw        = KHUSUS akun @kirana_larasati (gelar lucu, BUKAN
+                       admin sungguhan; dicek dari username, tidak bisa
+                       dipilih akun lain)
+     penulis-nara    = kontrak disetujui
+     penulis-lepas   = sudah menerbitkan >=1 novel, belum berkontrak
+     pemburu-ending  = sudah membaca sampai bab terakhir >=3 novel
+     tukang-begadang = >=3 progres baca pada 00.00-04.59 WIB
+     kutu-buku       = total >=20 bab dibaca
+     anak-baru       = akun berumur < 7 hari
+     pengguna        = sisanya (label dasar)
+   Ambang dihitung dari data nyata: authors.created_at,
+   reading_progress (chapter_index + updated_at), contract_applications,
+   novels (status approved + jumlah bab). Bila data aktivitas tidak
+   bisa dibaca, pengguna jatuh ke label dasar 'pengguna' — tidak
+   pernah mengarang. */
+async function computeUserBadges(
+  ids: string[],
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const list = [...new Set((ids || []).map((x) => String(x)).filter(Boolean))];
+  if (!list.length) return out;
+  const inList = list.map((x) => encodeURIComponent(x)).join(",");
+  const admins = new Set<string>();
+  const adminKw = new Set<string>();
+  const createdAt = new Map<string, number>();
+  try {
+    const auths = await sbJson(
+      "authors?select=id,email,username,created_at&id=in.(" + inList + ")",
+    ) as Record<string, unknown>[];
+    (auths || []).forEach((a) => {
+      if (String(a.email || "").toLowerCase() === ADMIN_EMAIL) {
+        admins.add(String(a.id));
+      }
+      // Gelar khusus HANYA untuk @kirana_larasati — dicek dari username
+      // (unik di tabel authors), bukan dari pengaturan yang bisa dipilih.
+      if (String(a.username || "").toLowerCase() === "kirana_larasati") {
+        adminKw.add(String(a.id));
+      }
+      if (a.created_at) {
+        createdAt.set(String(a.id), new Date(String(a.created_at)).getTime());
+      }
+    });
+  } catch (_e) { /* tanpa info akun: lanjut, label jadi dasar */ }
+  const contracted = new Set<string>();
+  try {
+    // Service-role: contract_applications RLS aktif tanpa policy anon,
+    // jadi query anon selalu kosong — kontrak yang disetujui tidak
+    // akan pernah terdeteksi tanpa ini.
+    const cas = await sbServiceJson(
+      "contract_applications?select=author_id&status=eq.approved&author_id=in.(" +
+        inList + ")",
+    ) as Record<string, unknown>[];
+    (cas || []).forEach((c) => contracted.add(String(c.author_id)));
+  } catch (_e) { /* pra-migrasi kontrak: tidak ada yang berkontrak */ }
+  const published = new Set<string>();
+  try {
+    const novs = await sbJson(
+      "novels?select=author_id&status=eq.approved&author_id=in.(" +
+        inList + ")",
+    ) as Record<string, unknown>[];
+    (novs || []).forEach((n) => published.add(String(n.author_id)));
+  } catch (_e) { /* tanpa info novel: lanjut */ }
+  // Aktivitas baca: total bab dibaca, berapa kali baca tengah malam,
+  // berapa novel dibaca sampai bab terakhir.
+  const prog = new Map<
+    string,
+    { chapters: number; night: number; finished: number }
+  >();
+  try {
+    // Service-role: reading_progress privat (RLS aktif, anon dicabut) —
+    // query anon selalu kosong, label baca tidak akan pernah terhitung.
+    const rows = await sbServiceJson(
+      "reading_progress?select=author_id,novel_id,chapter_index,updated_at&author_id=in.(" +
+        inList + ")",
+    ) as Record<string, unknown>[];
+    const novelIds = [
+      ...new Set((rows || []).map((r) => String(r.novel_id || "")).filter(Boolean)),
+    ];
+    const chapCount = new Map<string, number>();
+    if (novelIds.length) {
+      const chs = await sbJson(
+        "chapters?select=novel_id&novel_id=in.(" +
+          novelIds.map((x) => encodeURIComponent(x)).join(",") + ")",
+      ) as Record<string, unknown>[];
+      (chs || []).forEach((c) => {
+        const k = String(c.novel_id);
+        chapCount.set(k, (chapCount.get(k) || 0) + 1);
+      });
+    }
+    (rows || []).forEach((r) => {
+      const uid = String(r.author_id);
+      const e = prog.get(uid) || { chapters: 0, night: 0, finished: 0 };
+      e.chapters += (Number(r.chapter_index) || 0) + 1;
+      const d = new Date(String(r.updated_at || ""));
+      if (!isNaN(d.getTime()) && ((d.getUTCHours() + 7) % 24) < 5) e.night += 1;
+      const total = chapCount.get(String(r.novel_id)) || 0;
+      if (total > 0 && (Number(r.chapter_index) || 0) >= total - 1) {
+        e.finished += 1;
+      }
+      prog.set(uid, e);
+    });
+  } catch (_e) { /* tanpa progres: label baca tidak terhitung */ }
+  const now = Date.now();
+  list.forEach((id) => {
+    if (admins.has(id)) return out.set(id, "admin");
+    if (adminKw.has(id)) return out.set(id, "admin-kw");
+    if (contracted.has(id)) return out.set(id, "penulis-nara");
+    if (published.has(id)) return out.set(id, "penulis-lepas");
+    const p = prog.get(id);
+    if (p && p.finished >= 3) return out.set(id, "pemburu-ending");
+    if (p && p.night >= 3) return out.set(id, "tukang-begadang");
+    if (p && p.chapters >= 20) return out.set(id, "kutu-buku");
+    const ca = createdAt.get(id);
+    if (ca && now - ca < 7 * 24 * 3600 * 1000) return out.set(id, "anak-baru");
+    out.set(id, "pengguna");
+  });
+  return out;
 }
 
 function adminOnly(origin: string): Response {
@@ -2878,9 +3008,14 @@ async function handler(request: Request): Promise<Response> {
           } catch { /* pra-migrasi: abaikan */ }
         }
       }
+      // Lencana komentator dari computeUserBadges (satu sumber kebenaran).
+      const commentBadges = await computeUserBadges(
+        (rows || []).map((r) => String((r.author_id as string) || "")),
+      );
       return json(
         (rows || []).map((r) => ({
           id: r.id,
+          badge: commentBadges.get(String((r.author_id as string) || "")) || null,
           name: r.author_name,
           author_id: (r.author_id as string) || null,
           author_username:
@@ -3671,31 +3806,10 @@ async function handler(request: Request): Promise<Response> {
         return json({ error: CHAT_503 }, 503, origin);
       }
       const list = (rows || []).slice().reverse();
-      // Lencana: Admin (email == ADMIN_EMAIL) / Penulis (>=1 novel approved).
+      // Lencana dari computeUserBadges (satu sumber kebenaran).
       const ids = [...new Set(list.map((m) => String(m.author_id || "")))]
         .filter(Boolean);
-      const adminIds = new Set<string>();
-      const authorIds = new Set<string>();
-      if (ids.length) {
-        try {
-          const auths = await sbJson(
-            "authors?select=id,email&id=in.(" +
-              ids.map((x) => encodeURIComponent(x)).join(",") + ")",
-          ) as Record<string, unknown>[];
-          (auths || []).forEach((a) => {
-            if (String(a.email || "").toLowerCase() === ADMIN_EMAIL) {
-              adminIds.add(String(a.id));
-            }
-          });
-        } catch (_e) { /* badge admin gagal: lanjut tanpa badge */ }
-        try {
-          const novs = await sbJson(
-            "novels?select=author_id&status=eq.approved&author_id=in.(" +
-              ids.map((x) => encodeURIComponent(x)).join(",") + ")",
-          ) as Record<string, unknown>[];
-          (novs || []).forEach((n) => authorIds.add(String(n.author_id)));
-        } catch (_e) { /* badge penulis gagal: lanjut tanpa badge */ }
-      }
+      const badges = await computeUserBadges(ids);
       return json(
         {
           messages: list.map((m) => ({
@@ -3705,9 +3819,7 @@ async function handler(request: Request): Promise<Response> {
             author_username: m.author_username,
             body: m.body,
             created_at: m.created_at,
-            badge: adminIds.has(String(m.author_id))
-              ? "admin"
-              : (authorIds.has(String(m.author_id)) ? "penulis" : null),
+            badge: badges.get(String(m.author_id)) || null,
           })),
           count: list.length,
         },
@@ -3977,7 +4089,12 @@ async function handler(request: Request): Promise<Response> {
         if (!rows || !rows.length) {
           return json({ error: "Penulis tidak ditemukan." }, 404, origin);
         }
-        return json(rows[0], 200, origin);
+        const aBadges = await computeUserBadges([String(rows[0].id)]);
+        return json(
+          { ...rows[0], badge: aBadges.get(String(rows[0].id)) || "pengguna" },
+          200,
+          origin,
+        );
       }
       // Fallback pra-migrasi: info dasar tanpa jumlah pengikut.
       const aRows = await sbJson(
@@ -3996,6 +4113,8 @@ async function handler(request: Request): Promise<Response> {
         (s, r) => s + (Number(r.read_count) || 0),
         0,
       );
+      const aBadges = await computeUserBadges([String(a.id)]);
+      const aBadge = aBadges.get(String(a.id)) || "pengguna";
       return json({
         id: a.id,
         username: a.username,
@@ -4007,6 +4126,7 @@ async function handler(request: Request): Promise<Response> {
         following_count: 0,
         novel_count: (nCount || []).length,
         total_reads: totalReads,
+        badge: aBadge,
       }, 200, origin);
     }
 

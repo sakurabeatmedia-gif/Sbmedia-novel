@@ -37,6 +37,36 @@
     <ns0:priority>0.6</ns0:priority>
   </ns0:url>
   <ns0:url>
+    <ns0:loc>https://novel.sbmedia.my.id/undang</ns0:loc>
+    <ns0:lastmod>2026-12-01</ns0:lastmod>
+    <ns0:changefreq>weekly</ns0:changefreq>
+    <ns0:priority>0.7</ns0:priority>
+  </ns0:url>
+  <ns0:url>
+    <ns0:loc>https://novel.sbmedia.my.id/koin</ns0:loc>
+    <ns0:lastmod>2026-12-01</ns0:lastmod>
+    <ns0:changefreq>weekly</ns0:changefreq>
+    <ns0:priority>0.7</ns0:priority>
+  </ns0:url>
+  <ns0:url>
+    <ns0:loc>https://novel.sbmedia.my.id/misi</ns0:loc>
+    <ns0:lastmod>2026-12-01</ns0:lastmod>
+    <ns0:changefreq>weekly</ns0:changefreq>
+    <ns0:priority>0.7</ns0:priority>
+  </ns0:url>
+  <ns0:url>
+    <ns0:loc>https://novel.sbmedia.my.id/royalti</ns0:loc>
+    <ns0:lastmod>2026-12-01</ns0:lastmod>
+    <ns0:changefreq>weekly</ns0:changefreq>
+    <ns0:priority>0.7</ns0:priority>
+  </ns0:url>
+  <ns0:url>
+    <ns0:loc>https://novel.sbmedia.my.id/laporkan</ns0:loc>
+    <ns0:lastmod>2026-12-01</ns0:lastmod>
+    <ns0:changefreq>monthly</ns0:changefreq>
+    <ns0:priority>0.5</ns0:priority>
+  </ns0:url>
+  <ns0:url>
     <ns0:loc>https://novel.sbmedia.my.id/novel/96e4f542-6a95-43b2-b04a-7c12344cc1b6</ns0:loc>
     <ns0:lastmod>2026-11-29</ns0:lastmod>
     <ns0:changefreq>weekly</ns0:changefreq>
