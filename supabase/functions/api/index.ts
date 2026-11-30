@@ -183,12 +183,14 @@ const SUPABASE_SERVICE_ROLE_KEY =
    semua positif): paket 10K HANYA QRIS + e-wallet;
    paket 25K semua metode KECUALI Indomaret; paket 50K/100K
    semua metode (Indomaret min 50K); kartu kredit min 25K;
-   VA min 25K. Biaya payout penulis: bank Rp5.000/tx,
-   GoPay Rp1.000/tx — dorong pencairan via e-wallet.
+   VA min 25K. Payout penulis HANYA via e-wallet
+   (GoPay/DANA/OVO), Rp1.000/tx; bank (Rp5.000/tx)
+   TIDAK dipakai untuk pencairan.
    HADIAH REFERRAL FINAL (2026-12-01): 10% dari top-up
-   PERTAMA teman, dalam koin, MAKSIMAL 100 koin (10K → 10,
-   25K → 25, 50K → 50, 100K → 100). Dihitung server di RPC
-   grant_referral_reward — jangan hitung di frontend. */
+   PERTAMA teman (MINIMAL Rp25.000), dalam koin, MAKSIMAL
+   100 koin (25K → 25, 50K → 50, 100K → 100). Dihitung
+   server di RPC grant_referral_reward — jangan hitung
+   di frontend. */
 const COIN_VALUE_RP = 100;
 const REFERRAL_REWARD_RATE = 0.10;
 const REFERRAL_REWARD_MAX_COINS = 100;

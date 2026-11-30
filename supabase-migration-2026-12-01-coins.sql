@@ -28,8 +28,9 @@
 -- semua positif): paket 10K HANYA QRIS + e-wallet;
 -- paket 25K semua metode KECUALI Indomaret; paket 50K/100K
 -- semua metode (Indomaret min 50K); kartu kredit min 25K;
--- VA min 25K. Biaya payout penulis: bank Rp5.000/tx,
--- GoPay Rp1.000/tx — dorong pencairan via e-wallet.
+-- VA min 25K. Payout penulis HANYA via e-wallet
+-- (GoPay/DANA/OVO), Rp1.000/tx — bank (Rp5.000/tx)
+-- TIDAK dipakai untuk pencairan.
 --
 -- MISI HARIAN (reset tiap hari, zona Asia/Jakarta):
 --   checkin: siklus 7 hari berturut-turut — hari 1,2,4,5,6
@@ -46,8 +47,9 @@
 -- REFERRAL: tiap penulis punya kode unik + URL
 -- https://novel.sbmedia.my.id/?ref=KODE. Hadiah 10% dari
 -- top-up PERTAMA teman (dalam koin), MAKSIMAL 100 koin:
--- teman top-up 10K → 10 koin, 25K → 25, 50K → 50,
--- 100K → 100 koin. Syarat: teman melakukan top-up pertama.
+-- teman top-up 25K → 25 koin, 50K → 50, 100K → 100 koin.
+-- Syarat FINAL: top-up pertama teman MINIMAL Rp25.000 —
+-- di bawah itu pengundang tidak dapat hadiah.
 -- Fungsi grant_referral_reward dibuat SEKARANG tapi TIDAK
 -- diberi izin ke anon dan TIDAK dipanggil endpoint mana pun
 -- — pemicunya dihubungkan ke endpoint top-up saat gateway
@@ -699,11 +701,13 @@ $$;
 -- jadi, SETELAH pembayaran pertama teman terverifikasi.
 -- Hadiah FINAL (keputusan pemilik 2026-12-01): pengundang
 -- dapat 10% dari nilai top-up pertama teman, dalam koin
--- (1 koin = Rp100), MAKSIMAL 100 koin. Contoh: teman top-up
--- Rp10.000 → 10 koin; Rp25.000 → 25; Rp50.000 → 50;
--- Rp100.000 → 100 koin (cap). Hadiah flat 100 koin DITOLAK
--- pemilik karena minus di top-up kecil (top-up 10K via VA
--- cuma masuk 6K, penulis dapat 70% = 7K — minus 1K).
+-- (1 koin = Rp100), MAKSIMAL 100 koin. Syarat FINAL:
+-- top-up pertama teman MINIMAL Rp25.000 — di bawah itu
+-- TIDAK ada hadiah. Contoh: teman top-up Rp25.000 → 25
+-- koin; Rp50.000 → 50; Rp100.000 → 100 koin (cap).
+-- Hadiah flat 100 koin DITOLAK pemilik karena minus di
+-- top-up kecil (top-up 10K via VA cuma masuk 6K, penulis
+-- dapat 70% = 7K — minus 1K).
 -- Fungsi ini SENGAJA tidak diberi GRANT ke anon: endpoint
 -- top-up nanti memanggilnya lewat service-role. JANGAN
 -- memanggilnya dari frontend — siapa pun bisa menembak
@@ -722,6 +726,13 @@ declare
   v_reward integer;
 begin
   if p_topup_rp is null or p_topup_rp <= 0 then
+    return query select false, null::uuid, 0;
+    return;
+  end if;
+
+  -- Syarat FINAL: top-up pertama minimal Rp25.000.
+  -- Di bawah itu pengundang TIDAK dapat hadiah.
+  if p_topup_rp < 25000 then
     return query select false, null::uuid, 0;
     return;
   end if;

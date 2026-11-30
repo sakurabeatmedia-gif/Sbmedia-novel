@@ -125,12 +125,14 @@ async function claimMission(key,btn){if(!currentUser||!currentAuthorId){openModa
 
 /* ===== Undang Teman =====
    Hadiah FINAL (2026-12-01): 10% dari top-up pertama teman,
-   dalam koin, MAKSIMAL 100 koin (10K → 10, 25K → 25,
-   50K → 50, 100K → 100). Dihitung server (RPC
-   grant_referral_reward) saat endpoint top-up jadi; total
-   koin yang sudah didapat dibaca dari backend (earned_coins).
-   Endpoint top-up belum ada (gateway nanti), jadi hadiah
-   belum bisa cair sekarang — halaman menjelaskan itu jujur. */
+   dalam koin, MAKSIMAL 100 koin (25K → 25, 50K → 50,
+   100K → 100). Syarat FINAL: top-up pertama teman minimal
+   Rp25.000 — di bawah itu tidak ada hadiah. Dihitung server
+   (RPC grant_referral_reward) saat endpoint top-up jadi;
+   total koin yang sudah didapat dibaca dari backend
+   (earned_coins). Endpoint top-up belum ada (gateway nanti),
+   jadi hadiah belum bisa cair sekarang — halaman menjelaskan
+   itu jujur. */
 async function loadReferral(){let g=document.getElementById('undangGuest'),m=document.getElementById('undangMain');if(!currentUser){if(g)g.classList.remove('hidden');if(m)m.classList.add('hidden');return}if(g)g.classList.add('hidden');if(m)m.classList.remove('hidden');try{let j=await apiRequest("/api/referrals/mine");referralInfo=j;let c=document.getElementById('refCode');if(c)c.textContent=j.code||"\u2014";let u=document.getElementById('refUrl');if(u)u.textContent=j.invite_url||"\u2014";let a=document.getElementById('refInvited');if(a)a.textContent=j.invited_count||0;let b=document.getElementById('refRewarded');if(b)b.textContent=j.rewarded_count||0;let d=document.getElementById('refEarned');if(d)d.textContent=(typeof j.earned_coins==="number"?j.earned_coins:0)}catch(e){let c=document.getElementById('refCode');if(c)c.textContent="Belum bisa dimuat \u2014 fitur referral masih disiapkan."}}
 function copyTextFallback(t){let ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta)}
 async function copyReferral(){if(!referralInfo||!referralInfo.code){toast("Kode undangan belum bisa dimuat.");return}try{await navigator.clipboard.writeText(referralInfo.code)}catch(e){copyTextFallback(referralInfo.code)}toast("Kode undangan disalin: "+referralInfo.code)}
