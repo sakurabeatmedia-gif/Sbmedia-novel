@@ -52,6 +52,9 @@
      GET  /api/drafts                 draf user (butuh sesi)
      POST /api/drafts                 buat/autosave draf
      DELETE /api/drafts/:id           hapus draf
+     GET  /api/contracts/mine         daftar pengajuan kontrak user (butuh sesi)
+     POST /api/contracts/apply        ajukan kontrak untuk novel sendiri (butuh sesi)
+     POST /api/contracts/:id/cancel   batalkan pengajuan yang masih ditinjau (butuh sesi)
      POST /api/follows/toggle         ikuti/berhenti ikuti penulis
      GET  /api/follows                penulis yang diikuti user
      GET  /api/notifications          notifikasi user (butuh sesi)
@@ -3124,6 +3127,129 @@ async function handler(request: Request): Promise<Response> {
         );
       }
       return json({ ok: true }, 200, origin);
+    }
+
+    /* ---- GET /api/contracts/mine ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "contracts" && parts[2] === "mine"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const rows = await tryRpc("get_my_contract_applications", {
+        p_token_hash: session.token_hash,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json(
+          {
+            error:
+              "Fitur pengajuan kontrak belum aktif. Jalankan migrasi supabase-migration-2026-12-01-contracts.sql dulu.",
+          },
+          503,
+          origin,
+        );
+      }
+      return json(rows || [], 200, origin);
+    }
+
+    /* ---- POST /api/contracts/apply ----
+       Opt-in: kontrak HANYA terjadi kalau penulis sendiri yang
+       mengajukan. Novel tidak pernah dikunci otomatis.
+       tryRpc menelan pesan error RPC; pakai sbFetch langsung
+       supaya pesan validasi dari RPC (mis. "baru 342 dibaca,
+       butuh 1.000 pembaca") sampai ke penulis. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "contracts" && parts[2] === "apply"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      if (!body || !body.novel_id) {
+        return badRequest(origin, "novel_id wajib diisi.");
+      }
+      const res = await sbFetch("rpc/apply_for_contract", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_novel_id: String(body.novel_id),
+        }),
+      });
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        const msg = (data && typeof data === "object" &&
+          String(
+            (data as Record<string, unknown>).message || "",
+          )) || "";
+        if (
+          res.status === 404 || /Could not find the function/i.test(msg)
+        ) {
+          return json(
+            {
+              error:
+                "Fitur pengajuan kontrak belum aktif. Jalankan migrasi supabase-migration-2026-12-01-contracts.sql dulu.",
+            },
+            503,
+            origin,
+          );
+        }
+        const m = msg || "Pengajuan kontrak gagal.";
+        const status = /Sudah ada pengajuan/i.test(m) ? 409 : 400;
+        return json({ error: m }, status, origin);
+      }
+      const row = Array.isArray(data) && data[0] ? data[0] : null;
+      return json({ ok: true, application: row }, 200, origin);
+    }
+
+    /* ---- POST /api/contracts/:id/cancel ---- */
+    if (
+      request.method === "POST" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "contracts" && parts[3] === "cancel"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const appId = decodeURIComponent(parts[2]);
+      const res = await sbFetch("rpc/cancel_contract_application", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_application_id: appId,
+        }),
+      });
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        const msg = (data && typeof data === "object" &&
+          String(
+            (data as Record<string, unknown>).message || "",
+          )) || "";
+        if (
+          res.status === 404 || /Could not find the function/i.test(msg)
+        ) {
+          return json(
+            {
+              error:
+                "Fitur pengajuan kontrak belum aktif. Jalankan migrasi supabase-migration-2026-12-01-contracts.sql dulu.",
+            },
+            503,
+            origin,
+          );
+        }
+        return json({ error: msg || "Pembatalan gagal." }, 400, origin);
+      }
+      const row = Array.isArray(data) && data[0] ? data[0] : null;
+      return json({ ok: true, application: row }, 200, origin);
     }
 
     /* ---- POST /api/follows/toggle ---- */

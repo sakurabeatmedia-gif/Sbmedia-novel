@@ -192,3 +192,30 @@ body.dark .event-meta span{background:#3a2a4d;color:#e9d5ff}
 body.dark .form input[type=datetime-local]{background:#2e2142}
 #notifBtn{position:relative}
 .profile-banner{overflow:hidden}
+
+/* Seksi Royalti & Kontrak Penulis di halaman Akun */
+.roy-h{margin:22px 0 8px;font-size:16px}
+.roy-list{margin:0;padding-left:20px;line-height:1.7}
+.roy-list li{margin-bottom:6px}
+.roy-calc{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:720px){.roy-calc{grid-template-columns:1fr}}
+.roy-calc label{font-size:13px;font-weight:800;display:block}
+.roy-calc input[type=number]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);outline:0;margin-top:6px}
+.roy-result{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:720px){.roy-result{grid-template-columns:1fr}}
+.roy-result>div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.roy-result span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.roy-result b{font-size:18px;color:var(--purple)}
+.roy-prog-row{margin-bottom:14px}
+.roy-prog-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}
+.rprog{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.rprog-fill{height:100%;background:var(--purple);border-radius:99px;transition:width .3s ease}
+
+/* Badge status kontrak penulis */
+.contract-badge{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:#f3e8ff;color:#6d28d9}
+.contract-badge.approved{background:#dcfce7;color:#15803d}
+.contract-badge.pending{background:#fef3c7;color:#b45309}
+.contract-badge.rejected{background:#fee2e2;color:#b91c1c}
+.contract-badge.eligible{background:#dbeafe;color:#1d4ed8}
+.contract-badge.free,.contract-badge.words,.contract-badge.checking{background:#f3f4f6;color:#4b5563}
+body.dark .contract-badge.free,body.dark .contract-badge.words,body.dark .contract-badge.checking{background:#3a2a4d;color:#b8a8cc}
