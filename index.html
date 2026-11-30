@@ -5,6 +5,13 @@
 <script>(function(s){s.dataset.zone='12369623',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#7c3aed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nara Novel">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Nara Novel - Baca & Tulis Novel | SB_Media</title>
 <meta name="description" content="Nara Novel — platform baca dan tulis novel gratis 100% tanpa koin oleh SB_Media. Baca 150+ novel gratis, tulis dan terbitkan novelmu sendiri.">
 <meta property="og:type" content="website">
@@ -297,5 +304,6 @@ if(draftDetail){document.getElementById('fJudul').value=draftDetail.judul||'';do
 fetchNovels().then(()=>routeInitial(),()=>routeInitial());if(currentAuthorId){loadMyLists().then(()=>{renderAll();showLib('bookmark')})}loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m){if(m.id==='writerModal')closeWriter();else if(m.id==='detailModal'||m.id==='readerModal')closeRouteModal(m.id);else closeModal(m.id)}}))
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/pwa-sw.js').catch(function(){})});}</script>
 </body>
 </html>
