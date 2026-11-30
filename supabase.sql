@@ -201,12 +201,12 @@ $$;
 -- Bucket publik: siapa pun boleh MEMBACA sampul (supaya sampul
 -- tampil di kartu novel), tapi mengunggah hanya lewat anon key
 -- + Edge Function (validasi tipe dan ukuran dilakukan Edge Function sebelum
--- upload: hanya JPG/PNG/WebP, maksimal 2 MB). Buat bucket ini
+-- upload: hanya JPG/PNG/WebP, maksimal 5 MB). Buat bucket ini
 -- sebelum mengunggah sampul pertama; tanpa bucket, upload
 -- sampul akan gagal.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('covers', 'covers', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do update set public = true, file_size_limit = 2097152,
+values ('covers', 'covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 5242880,
   allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
 -- Kebijakan Storage untuk bucket covers (dibuat sekali saja,

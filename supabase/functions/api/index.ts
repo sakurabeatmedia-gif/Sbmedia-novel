@@ -2224,7 +2224,7 @@ async function handler(request: Request): Promise<Response> {
     /* ---- POST /api/upload-cover ----
        Unggah sampul novel ke Supabase Storage (bucket "covers").
        Body: multipart/form-data, field "file". Validasi di sini:
-       hanya image/jpeg, image/png, image/webp; maksimal 2 MB.
+       hanya image/jpeg, image/png, image/webp; maksimal 5 MB.
        Nama file unik: covers/<uuid>.<ext>. Kunci Supabase
        dipakai dari env secrets (anon key + RLS); TIDAK PERNAH
        service role. Mengembalikan { "url": "<public URL>" }. */
@@ -2260,8 +2260,8 @@ async function handler(request: Request): Promise<Response> {
       if (!ext) {
         return badRequest(origin, "Format sampul harus JPG, PNG, atau WebP.");
       }
-      if (f.size > 2 * 1024 * 1024) {
-        return badRequest(origin, "Ukuran sampul maksimal 2 MB.");
+      if (f.size > 5 * 1024 * 1024) {
+        return badRequest(origin, "Ukuran sampul maksimal 5 MB.");
       }
       const key = "covers/" + crypto.randomUUID() + "." + ext;
       const upRes = await fetch(SUPABASE_URL + "/storage/v1/object/" + key, {
