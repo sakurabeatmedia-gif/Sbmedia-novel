@@ -19,18 +19,18 @@
 --
 -- GATEWAY MIDTRANS (keputusan pemilik 2026-12-01, tarif
 -- resmi halaman pricing; tarif perusahaan produk digital
--- bisa berbeda — mengikuti kontrak): QRIS 0,7% (sudah
--- termasuk PPN); GoPay/ShopeePay 2%; DANA/OVO 1,5%
--- (efektif ±1,665%); VA Rp4.000 (efektif ±Rp4.440);
--- kartu kredit 2,9% + Rp2.000 (efektif ±3,22% + Rp2.220);
--- Indomaret/Alfamart Rp5.000 (efektif ±Rp5.550).
--- MINIMUM PER METODE (skenario terburuk sudah dihitung,
--- semua positif): paket 10K HANYA QRIS + e-wallet;
--- paket 25K semua metode KECUALI Indomaret; paket 50K/100K
--- semua metode (Indomaret min 50K); kartu kredit min 25K;
--- VA min 25K. Payout penulis HANYA via e-wallet
--- (GoPay/DANA/OVO), Rp1.000/tx — bank (Rp5.000/tx)
--- TIDAK dipakai untuk pencairan.
+-- bisa berbeda — mengikuti kontrak). TOP-UP HANYA VIA
+-- E-WALLET (FINAL 2026-12-01 03:50): QRIS, GoPay, DANA,
+-- OVO, ShopeePay. TIDAK ada VA / kartu kredit /
+-- Indomaret — supaya tidak ada biaya flat yang membengkak.
+-- Semua paket bisa untuk semua metode e-wallet; minimal
+-- top-up Rp10.000. Tarif: QRIS 0,7% (sudah termasuk PPN);
+-- GoPay/ShopeePay 2%; DANA/OVO 1,5% (efektif ±1,665%).
+-- QRIS bisa dibayar dari m-banking (scan QR). Aturan
+-- minimum per metode yang lama (VA min 25K, Indomaret
+-- min 50K, kartu kredit min 25K) SUDAH TIDAK BERLAKU.
+-- Payout penulis HANYA via e-wallet (GoPay/DANA/OVO),
+-- Rp1.000/tx — bank (Rp5.000/tx) TIDAK dipakai.
 --
 -- MISI HARIAN (reset tiap hari, zona Asia/Jakarta):
 --   checkin: siklus 7 hari berturut-turut — hari 1,2,4,5,6

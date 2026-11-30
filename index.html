@@ -91,22 +91,21 @@
 <div class="warn"><b>Pembayaran segera hadir.</b> Payment gateway sedang disiapkan (NPWP pemilik masih diurus), jadi tombol beli di bawah belum bisa dipakai. Koin gratis tetap bisa didapat dari <a href="javascript:void(0)" onclick="go('misi')" style="color:var(--purple);font-weight:800">Misi Harian</a> dan <a href="javascript:void(0)" onclick="go('undang')" style="color:var(--purple);font-weight:800">Undang Teman</a>.</div>
 <h3>Top-up Koin</h3>
 <div class="topup-grid">
-<div class="topup-card"><b>100 koin</b><span>Rp10.000</span><small style="color:var(--muted)">QRIS &amp; e-wallet saja</small><button class="btn btn-p" onclick="topupSoon(10000)">Beli</button></div>
-<div class="topup-card"><b>250 koin</b><span>Rp25.000</span><small style="color:var(--muted)">Semua kecuali Indomaret</small><button class="btn btn-p" onclick="topupSoon(25000)">Beli</button></div>
-<div class="topup-card"><b>500 koin</b><span>Rp50.000</span><small style="color:var(--muted)">Semua metode</small><button class="btn btn-p" onclick="topupSoon(50000)">Beli</button></div>
-<div class="topup-card topup-best"><span class="tag">Bonus +150 koin</span><b>1.150 koin</b><span>Rp100.000</span><small style="color:var(--muted)">1.000 koin + bonus 150 koin • Semua metode</small><button class="btn btn-p" onclick="topupSoon(100000)">Beli</button></div>
+<div class="topup-card"><b>100 koin</b><span>Rp10.000</span><button class="btn btn-p" onclick="topupSoon(10000)">Beli</button></div>
+<div class="topup-card"><b>250 koin</b><span>Rp25.000</span><button class="btn btn-p" onclick="topupSoon(25000)">Beli</button></div>
+<div class="topup-card"><b>500 koin</b><span>Rp50.000</span><button class="btn btn-p" onclick="topupSoon(50000)">Beli</button></div>
+<div class="topup-card topup-best"><span class="tag">Bonus +150 koin</span><b>1.150 koin</b><span>Rp100.000</span><small style="color:var(--muted)">1.000 koin + bonus 150 koin</small><button class="btn btn-p" onclick="topupSoon(100000)">Beli</button></div>
 </div>
-<h3>Metode Bayar (Midtrans)</h3>
-<p style="font-size:13px;color:var(--muted)">Pembayaran memakai Midtrans (gateway sedang disiapkan). Biaya per metode mengikuti kontrak Midtrans — tarif di bawah ini tarif resmi saat ini; tarif untuk perusahaan produk digital bisa berbeda:</p>
+<h3>Pembayaran via QRIS &amp; e-wallet</h3>
+<p style="font-size:13px;color:var(--muted)">Top-up hanya bisa dibayar via QRIS &amp; e-wallet (Midtrans). Semua paket bisa dibayar dengan semua metode di bawah ini; minimal top-up Rp10.000. Tarif mengikuti kontrak Midtrans — tarif di bawah ini tarif resmi saat ini; tarif untuk perusahaan produk digital bisa berbeda:</p>
 <ul style="font-size:13px;color:var(--muted);line-height:1.8">
-<li><b>QRIS</b> — 0,7% (sudah termasuk PPN) • semua paket, minimal Rp10.000</li>
-<li><b>GoPay / ShopeePay</b> — 2% • semua paket, minimal Rp10.000</li>
-<li><b>DANA / OVO</b> — 1,5% (efektif ±1,665%) • semua paket, minimal Rp10.000</li>
-<li><b>Virtual Account / transfer bank</b> — Rp4.000 (efektif ±Rp4.440) • minimal Rp25.000</li>
-<li><b>Kartu kredit</b> — 2,9% + Rp2.000 (efektif ±3,22% + Rp2.220) • minimal Rp25.000</li>
-<li><b>Indomaret / Alfamart</b> — Rp5.000 (efektif ±Rp5.550) • minimal Rp50.000</li>
+<li><b>QRIS</b> — 0,7% (sudah termasuk PPN)</li>
+<li><b>GoPay</b> — 2%</li>
+<li><b>DANA</b> — 1,5% (efektif ±1,665%)</li>
+<li><b>OVO</b> — 1,5% (efektif ±1,665%)</li>
+<li><b>ShopeePay</b> — 2%</li>
 </ul>
-<p style="font-size:13px;color:var(--muted)">Paket <b>Rp10.000 hanya bisa dibayar via QRIS &amp; e-wallet</b> — VA, kartu kredit, dan Indomaret tidak tersedia untuk paket ini. Paket Rp25.000 bisa semua metode kecuali Indomaret. Saat pembayaran dibuka, metode yang tidak memenuhi minimum tidak bisa dipilih.</p>
+<p style="font-size:13px;color:var(--muted)">QRIS juga bisa dibayar dari m-banking (scan QR), jadi pengguna bank tetap bisa top-up. Tidak ada Virtual Account, kartu kredit, atau Indomaret/Alfamart — supaya tidak ada biaya flat yang membengkak.</p>
 <p style="font-size:13px;color:var(--muted)">💰 <b>Penulis:</b> pencairan royalti hanya via e-wallet (GoPay/DANA/OVO), minimal Rp50.000 — tidak ada transfer bank. Selengkapnya di <a href="javascript:void(0)" onclick="go('royalti')" style="color:var(--purple);font-weight:800">Royalti &amp; Kontrak</a>.</p>
 <h3>Riwayat Koin</h3>
 <div id="coinHistoryList"><p style="color:var(--muted)">Memuat riwayat...</p></div>

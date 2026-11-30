@@ -173,19 +173,23 @@ const SUPABASE_SERVICE_ROLE_KEY =
    + NPWP masih diurus; konstanta ini dipakai untuk
    menampilkan nilai koin dan hadiah misi/referral.
    GATEWAY: MIDTRANS (keputusan pemilik 2026-12-01).
-   Tarif resmi Midtrans (halaman pricing; tarif perusahaan
-   produk digital bisa berbeda — mengikuti kontrak):
-   QRIS 0,7% (sudah termasuk PPN); GoPay/ShopeePay 2%;
-   DANA/OVO 1,5% (efektif ±1,665%); VA Rp4.000 (efektif
-   ±Rp4.440); kartu kredit 2,9% + Rp2.000 (efektif ±3,22%
-   + Rp2.220); Indomaret/Alfamart Rp5.000 (±Rp5.550).
-   MINIMUM PER METODE (skenario terburuk sudah dihitung,
-   semua positif): paket 10K HANYA QRIS + e-wallet;
-   paket 25K semua metode KECUALI Indomaret; paket 50K/100K
-   semua metode (Indomaret min 50K); kartu kredit min 25K;
-   VA min 25K. Payout penulis HANYA via e-wallet
-   (GoPay/DANA/OVO), Rp1.000/tx; bank (Rp5.000/tx)
-   TIDAK dipakai untuk pencairan.
+   TOP-UP HANYA VIA E-WALLET (FINAL 2026-12-01 03:50):
+   QRIS, GoPay, DANA, OVO, ShopeePay. TIDAK ada VA /
+   kartu kredit / Indomaret — supaya tidak ada biaya flat
+   yang membengkak. Semua paket bisa untuk semua metode;
+   minimal top-up Rp10.000. Tarif: QRIS 0,7% (sudah
+   termasuk PPN); GoPay/ShopeePay 2%; DANA/OVO 1,5%
+   (efektif ±1,665%). QRIS bisa dibayar dari m-banking
+   (scan QR), jadi pengguna bank tetap bisa top-up.
+   Aturan minimum per metode yang lama (VA min 25K,
+   Indomaret min 50K, kartu kredit min 25K) SUDAH
+   TIDAK BERLAKU. Skenario terburuk e-wallet: GoPay 2%
+   di 10K + referral 10 koin = +Rp2.100 (positif;
+   catatan: hadiah referral baru cair bila top-up
+   pertama min Rp25.000, jadi skenario 10K yang
+   sebenarnya tanpa referral = +Rp2.800 — lebih baik).
+   Payout penulis HANYA via e-wallet (GoPay/DANA/OVO),
+   Rp1.000/tx; bank (Rp5.000/tx) TIDAK dipakai.
    HADIAH REFERRAL FINAL (2026-12-01): 10% dari top-up
    PERTAMA teman (MINIMAL Rp25.000), dalam koin, MAKSIMAL
    100 koin (25K → 25, 50K → 50, 100K → 100). Dihitung
