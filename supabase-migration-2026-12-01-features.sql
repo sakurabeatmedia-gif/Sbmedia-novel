@@ -1,7 +1,15 @@
 -- ============================================================
 -- Migrasi fitur retensi Nara Novel — 2026-12-01
--- Jalankan di Supabase Dashboard > SQL Editor (sekali saja),
+-- Jalankan di Supabase Dashboard > SQL Editor,
 -- project omjfsrkzhmmfwxhrpvww.
+--
+-- IDEMPOTENT: file ini aman dijalankan ulang berkali-kali.
+-- Semua CREATE memakai IF NOT EXISTS, semua ALTER memakai
+-- ADD COLUMN IF NOT EXISTS, semua fungsi memakai CREATE OR
+-- REPLACE, dan semua GRANT EXECUTE ada di bagian 11 (PALING
+-- AKHIR), setelah semua fungsi dibuat di bagian 10 — jadi
+-- tidak ada GRANT yang merujuk fungsi yang belum ada.
+-- ============================================================
 --
 -- Isi: progres baca server, draf + autosave, follow + notifikasi,
 -- komentar berbalas + suka, ulasan per pengguna, jadwal terbit +
@@ -460,3 +468,12 @@ grant execute on function public.get_liked_comments(text) to anon;
 grant execute on function public.toggle_comment_like(text, uuid) to anon;
 grant execute on function public.create_report(text, text, uuid, text) to anon;
 grant execute on function public.set_author_email(text, text) to anon;
+
+-- ---------- Verifikasi (opsional, jalankan terpisah) ----------
+-- select proname from pg_proc
+--  where proname in ('save_reading_progress','get_reading_progress',
+--    'save_draft','get_drafts','delete_draft','toggle_follow',
+--    'get_followed_authors','get_author_public','notify_followers',
+--    'get_notifications','mark_notifications_read','get_liked_comments',
+--    'toggle_comment_like','create_report','set_author_email')
+--  order by 1;  -- harus 15 baris
