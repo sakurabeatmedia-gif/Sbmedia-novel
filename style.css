@@ -159,6 +159,16 @@ body.dark .event-meta span{background:#3a2a4d;color:#e9d5ff}
   .search{flex-basis:100%;order:6}
 }
 
+/* ===== Indikator loading sampul (2026-12-01): skeleton shimmer di belakang
+   gambar sampai gambar termuat; gagal muat -> placeholder huruf. */
+.cover-wrap{position:relative;display:block}
+.cover-wrap .cover-skel{position:absolute;inset:0}
+.cover-wrap img{position:relative;opacity:0;transition:opacity .35s ease}
+.cover-wrap img.is-loaded{opacity:1}
+.cover .cover-wrap{height:100%}
+.cover-wrap.rank-wrap{display:inline-block;width:56px;height:76px;flex-shrink:0}
+.cover-wrap.detail-wrap{display:inline-block;width:160px;height:210px;flex-shrink:0}
+
 /* ===== Fitur retensi 2026-12-01 ===== */
 .author-link{color:var(--purple);font-weight:700;cursor:pointer}
 .author-link:hover{text-decoration:underline}
