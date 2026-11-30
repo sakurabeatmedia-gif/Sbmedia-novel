@@ -50,6 +50,7 @@
      POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
      POST /api/auth/login             masuk akun penulis
+     POST /api/auth/logout            keluar (hapus sesi)
      PATCH /api/auth/profile          ubah nama tampilan & bio
      PATCH /api/auth/password         ganti kata sandi
      GET  /api/bookmarks?author_id=.. daftar bookmark penulis
@@ -77,18 +78,25 @@
      PATCH /api/admin/events/:id       edit event (admin)
      DELETE /api/admin/events/:id      hapus event (admin)
 
-   Auth di sini adalah AUTH SEDERHANA UNTUK MVP, bukan auth
-   kelas produksi seperti Supabase Auth:
+   Auth di sini adalah AUTH SESI SERVER-SIDE sederhana
+   (bukan Supabase Auth / JWT):
      - Kata sandi TIDAK PERNAH disimpan dalam bentuk asli.
        Yang disimpan: salt acak per pengguna + hash
        SHA-256(salt + password) di tabel `authors`.
-     - Token sesi yang dikembalikan login HANYA string acak
-       (BUKAN JWT dan BUKAN token aman produksi). Token ini
-       tidak diverifikasi server saat mengirim naskah — function
-       mempercayai author_name/author_id yang dikirim klien.
-       Jangan pakai pola ini untuk data sensitif atau
-       pembayaran. Untuk kebutuhan produksi, ganti dengan
-       Supabase Auth atau JWT yang ditandatangani server.
+     - Token sesi ("sess_" + 24 byte acak) dibuat saat
+       register/login dan disimpan di tabel `sessions`
+       sebagai HASH SHA-256 (token mentah TIDAK PERNAH
+       disimpan). Setiap request tulis WAJIB membawa header
+       Authorization: Bearer <token>; function memverifikasi
+       token ke tabel sessions dan mengambil author_id dari
+       sesi — author_id kiriman klien diabaikan. Sesi berlaku
+       30 hari dan last_used_at-nya diperbarui tiap dipakai.
+       Logout menghapus baris sesi. Ganti kata sandi akan
+       menghapus semua sesi lain milik penulis itu.
+     - Pola ini cukup untuk MVP ini, tapi JANGAN dipakai
+       untuk data sensitif atau pembayaran. Untuk kebutuhan
+       produksi, ganti dengan Supabase Auth atau JWT yang
+       ditandatangani server.
    ------------------------------------------------------------
    CORS: hanya origin yang diizinkan di bawah yang boleh
    memanggil API ini. Untuk mengubahnya, edit array
@@ -162,8 +170,74 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
   return data;
 }
 
+/* Ambil SEMUA baris dari PostgREST dengan paginasi. PostgREST
+   membatasi 1000 baris per request — tanpa paginasi, hitungan
+   bab/ulasan di GET /api/novels terpotong begitu total barisnya
+   melewati 1000 (chapters 6.656, reviews 19.717).
+   Halaman diambil paralel (5 sekaligus): halaman pertama memakai
+   Prefer: count=exact supaya total baris ketahuan dari header
+   Content-Range, lalu sisa halaman dijemput barengan. */
+async function sbPage(
+  path: string,
+  offset: number,
+  wantCount: boolean,
+): Promise<{ rows: Record<string, unknown>[]; total: number | null }> {
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await sbFetch(
+    path + sep + "limit=1000&offset=" + offset,
+    wantCount ? { headers: { Prefer: "count=exact" } } : undefined,
+  );
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch (_e) {
+    data = null;
+  }
+  if (!res.ok) {
+    const msg =
+      (data && typeof data === "object" &&
+        (data as Record<string, unknown>).message) ||
+      ("Supabase error " + res.status);
+    throw new Error(String(msg));
+  }
+  let total: number | null = null;
+  const range = res.headers.get("Content-Range") || "";
+  const m = /\/(\d+)$/.exec(range);
+  if (m) total = parseInt(m[1], 10);
+  return { rows: (data as Record<string, unknown>[]) || [], total };
+}
+
+async function sbAllRows(path: string): Promise<Record<string, unknown>[]> {
+  const first = await sbPage(path, 0, true);
+  if (first.rows.length < 1000) return first.rows;
+  const pages: Record<string, unknown>[][] = [first.rows];
+  const total = first.total;
+  if (total !== null) {
+    const offsets: number[] = [];
+    for (let off = 1000; off < total; off += 1000) offsets.push(off);
+    for (let i = 0; i < offsets.length; i += 5) {
+      const batch = await Promise.all(
+        offsets.slice(i, i + 5).map((off) => sbPage(path, off, false)),
+      );
+      batch.forEach((p) => pages.push(p.rows));
+    }
+    return pages.flat();
+  }
+  // Fallback kalau server tidak kasih total: lanjut berurutan.
+  const out: Record<string, unknown>[] = [...first.rows];
+  let offset = 1000;
+  for (;;) {
+    const page = await sbPage(path, offset, false);
+    out.push(...page.rows);
+    if (page.rows.length < 1000) break;
+    offset += 1000;
+  }
+  return out;
+}
+
 /* ---------- Validasi ---------- */
-/* Genre: 1-4 genre per novel. Boleh dari daftar baku, boleh
+/* Genre: 1-10 genre per novel. Boleh dari daftar baku, boleh
    ditulis sendiri oleh penulis ("Lainnya" yang ambigu tidak
    dipakai lagi). Menerima array maupun string dipisah koma. */
 const GENRES = [
@@ -234,6 +308,79 @@ function safeEqual(a: unknown, b: unknown): boolean {
   return diff === 0;
 }
 
+/* ---------- Sesi server-side ----------
+   Token sesi disimpan di tabel `sessions` HANYA sebagai hash
+   SHA-256 (token mentah tidak pernah disimpan). Berlaku 30 hari.
+   Semua endpoint tulis memverifikasi token lewat requireAuth()
+   dan memakai author_id dari sesi, bukan dari kiriman klien. */
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+type Session = { author_id: string; token_hash: string };
+
+async function createSession(authorId: string): Promise<string> {
+  const token = "sess_" + randomHex(24);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  await sbJson("sessions", {
+    method: "POST",
+    body: JSON.stringify({
+      token_hash: tokenHash,
+      author_id: authorId,
+      expires_at: expiresAt,
+    }),
+  });
+  return token;
+}
+
+/* Verifikasi header Authorization: Bearer <token>.
+   Kembalikan sesi (author_id + token_hash) bila token ada di
+   tabel sessions dan belum kedaluwarsa; null bila tidak.
+   Sesi yang valid diperbarui last_used_at-nya (best-effort);
+   sesi kedaluwarsa dihapus secara oportunistik (best-effort). */
+async function requireAuth(request: Request): Promise<Session | null> {
+  const header = request.headers.get("Authorization") || "";
+  const m = /^Bearer\s+(sess_[0-9a-f]+)$/.exec(header.trim());
+  if (!m) return null;
+  const token = m[1];
+  const tokenHash = await sha256Hex(token);
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await sbJson(
+      "sessions?select=author_id,expires_at&token_hash=eq." +
+        encodeURIComponent(tokenHash),
+    ) as Record<string, unknown>[];
+  } catch (_e) {
+    return null;
+  }
+  const row = rows && rows[0] ? rows[0] : null;
+  if (!row || !row.author_id) return null;
+  if (new Date(String(row.expires_at)).getTime() <= Date.now()) {
+    // Sesi kedaluwarsa: hapus oportunistik, abaikan bila gagal.
+    try {
+      await sbJson(
+        "sessions?token_hash=eq." + encodeURIComponent(tokenHash),
+        { method: "DELETE" },
+      );
+    } catch { /* abaikan */ }
+    return null;
+  }
+  // Perbarui last_used_at (best-effort, abaikan bila gagal).
+  try {
+    await sbJson(
+      "sessions?token_hash=eq." + encodeURIComponent(tokenHash),
+      {
+        method: "PATCH",
+        body: JSON.stringify({ last_used_at: new Date().toISOString() }),
+      },
+    );
+  } catch { /* abaikan */ }
+  return { author_id: String(row.author_id), token_hash: tokenHash };
+}
+
+function unauthorized(origin: string): Response {
+  return json({ error: "Sesi habis. Masuk lagi." }, 401, origin);
+}
+
 async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
   try {
     return await request.json() as Record<string, unknown>;
@@ -272,23 +419,18 @@ function normalizeParts(url: URL): string[] {
 const ADMIN_USERNAMES = (Deno.env.get("ADMIN_USERNAMES") || "fikri")
   .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
-/* Ambil author_id dari body/query lalu periksa apakah username-nya
-   ada di daftar admin. Kembalikan author_id bila admin, null bila
-   bukan (pemanggil mengirim 403 sendiri). */
-async function adminAuthorId(
-  request: Request,
-  body: Record<string, unknown> | null,
-): Promise<string | null> {
-  const q = new URL(request.url).searchParams.get("author_id");
-  const id = (body && body.author_id ? String(body.author_id) : q) || "";
-  if (!id) return null;
+/* Periksa apakah author_id (yang SUDAH berasal dari sesi yang
+   terverifikasi) adalah admin CMS. Kembalikan author_id bila
+   admin, null bila bukan (pemanggil mengirim 403 sendiri). */
+async function adminAuthorId(authorId: string): Promise<string | null> {
+  if (!authorId) return null;
   const rows = await sbJson(
-    "authors?select=id,username&id=eq." + encodeURIComponent(id),
+    "authors?select=id,username&id=eq." + encodeURIComponent(authorId),
   ) as Record<string, unknown>[];
   const u = rows && rows[0]
     ? String(rows[0].username || "").toLowerCase()
     : "";
-  return u && ADMIN_USERNAMES.includes(u) ? id : null;
+  return u && ADMIN_USERNAMES.includes(u) ? authorId : null;
 }
 
 function adminOnly(origin: string): Response {
@@ -325,7 +467,15 @@ type NovelRow = Record<string, unknown>;
 type ChapterRow = Record<string, unknown>;
 type ReviewRow = Record<string, unknown>;
 
-function mapNovelList(n: NovelRow): Record<string, unknown> {
+/* Daftar novel RINGAN: tanpa embed chapters/reviews (dulu
+   responsnya 4,7 MB). Hitungan + rata-rata rating dihitung
+   dari query terpisah di handler GET /api/novels. */
+function mapNovelList(
+  n: NovelRow,
+  chapterCount: number,
+  reviewCount: number,
+  avgRating: number,
+): Record<string, unknown> {
   return {
     id: n.id,
     title: n.title,
@@ -341,15 +491,9 @@ function mapNovelList(n: NovelRow): Record<string, unknown> {
     hue: (n.cover_hue as number) || 210,
     reads: (n.read_count as number) || 0,
     cover_url: (n.cover_url as string) || null,
-    chapters: ((n.chapters as ChapterRow[]) || [])
-      .sort((a, b) => (a.chapter_number as number) - (b.chapter_number as number))
-      .map((c) => ({ id: c.id, n: c.chapter_number, title: c.title, content: "" })),
-    reviews: ((n.reviews as ReviewRow[]) || []).map((r) => ({
-      name: r.reviewer_name,
-      rating: r.rating,
-      comment: r.comment,
-      date: ((r.created_at as string) || "").slice(0, 10),
-    })),
+    chapter_count: chapterCount,
+    review_count: reviewCount,
+    avg_rating: avgRating,
   };
 }
 
@@ -413,10 +557,66 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "novels"
     ) {
-      const novels = await sbJson(
-        "novels?select=*,chapters(id,chapter_number,title),reviews(id,reviewer_name,rating,comment,created_at)&status=eq.approved&order=created_at.desc",
+      // Hitungan bab + ulasan per novel. Jalur utama: RPC novel_stats
+      // (1 query agregat di database — lihat
+      // supabase-migration-2026-11-30-novel-stats.sql). Jauh lebih cepat
+      // daripada menarik 6.656 bab + 19.717 ulasan lewat REST.
+      // Kalau RPC belum ada/gagal, jatuh ke hitungan REST yang dipaginasi.
+      const novels = await sbAllRows(
+        "novels?select=*&status=eq.approved&order=created_at.desc",
       ) as NovelRow[];
-      return json(novels.map(mapNovelList), 200, origin);
+      const chCount: Record<string, number> = {};
+      const revCount: Record<string, number> = {};
+      const revAvg: Record<string, number> = {};
+      let viaRpc = false;
+      try {
+        const statRows = await sbJson(
+          "rpc/novel_stats",
+        ) as Record<string, unknown>[];
+        if (Array.isArray(statRows)) {
+          statRows.forEach((r) => {
+            const k = String(r.novel_id);
+            chCount[k] = Number(r.chapter_count) || 0;
+            revCount[k] = Number(r.review_count) || 0;
+            revAvg[k] = Number(r.avg_rating) || 0;
+          });
+          viaRpc = true;
+        }
+      } catch (_e) {
+        // RPC belum dibuat — pakai jalur REST di bawah.
+      }
+      if (!viaRpc) {
+        // Fallback: 2 query kecil (hanya novel_id/rating), bukan embed
+        // per novel. Dipaginasi (sbAllRows) supaya tidak terpotong di
+        // 1000 baris. WAJIB order=id: paginasi offset tanpa ORDER BY
+        // tidak stabil di PostgREST. Kedua query jalan paralel.
+        const [chRows, revRows] = await Promise.all([
+          sbAllRows(
+            "chapters?select=novel_id&order=id",
+          ) as Promise<Record<string, unknown>[]>,
+          sbAllRows(
+            "reviews?select=novel_id,rating&order=id",
+          ) as Promise<Record<string, unknown>[]>,
+        ]);
+        const revSum: Record<string, number> = {};
+        (chRows || []).forEach((r) => {
+          const k = String(r.novel_id);
+          chCount[k] = (chCount[k] || 0) + 1;
+        });
+        (revRows || []).forEach((r) => {
+          const k = String(r.novel_id);
+          revCount[k] = (revCount[k] || 0) + 1;
+          revSum[k] = (revSum[k] || 0) + (Number(r.rating) || 0);
+        });
+        Object.keys(revCount).forEach((k) => {
+          const rc = revCount[k];
+          revAvg[k] = rc ? Math.round((revSum[k] / rc) * 10) / 10 : 0;
+        });
+      }
+      return json(novels.map((n) => {
+        const id = String(n.id);
+        return mapNovelList(n, chCount[id] || 0, revCount[id] || 0, revAvg[id] || 0);
+      }), 200, origin);
     }
 
     /* ---- GET /api/novels/:id ---- */
@@ -465,11 +665,13 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "novels"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.title || !body.author_name || !body.synopsis) {
+      if (!body || !body.title || !body.synopsis) {
         return badRequest(
           origin,
-          "Judul, nama penulis, dan sinopsis wajib diisi.",
+          "Judul dan sinopsis wajib diisi.",
         );
       }
       const genres = parseGenres(body);
@@ -477,12 +679,6 @@ async function handler(request: Request): Promise<Response> {
         return badRequest(
           origin,
           "Pilih 1 sampai 10 genre (boleh menulis genre sendiri).",
-        );
-      }
-      if (!body.author_id) {
-        return badRequest(
-          origin,
-          "Sesi tidak valid. Keluar lalu masuk lagi, kemudian kirim ulang.",
         );
       }
       // Bagian novel boleh dikirim sekaligus bersama novel
@@ -502,12 +698,22 @@ async function handler(request: Request): Promise<Response> {
           );
         }
       }
+      // Nama penulis SELALU dari database berdasarkan sesi,
+      // bukan dari kiriman klien.
+      const authorRows = await sbJson(
+        "authors?select=display_name&id=eq." +
+          encodeURIComponent(session.author_id),
+      ) as Record<string, unknown>[];
+      const authorName = authorRows && authorRows[0]
+        ? String(authorRows[0].display_name || "")
+        : "";
+      if (!authorName) return unauthorized(origin);
       const rows = await sbJson("novels", {
         method: "POST",
         body: JSON.stringify({
           title: String(body.title).slice(0, 120),
-          author_name: String(body.author_name).slice(0, 80),
-          author_id: body.author_id || null,
+          author_name: authorName,
+          author_id: session.author_id,
           genre: genres[0],
           genres,
           synopsis: String(body.synopsis).slice(0, 1000),
@@ -535,6 +741,21 @@ async function handler(request: Request): Promise<Response> {
           });
         }
       } catch (e) {
+        // Gagal menyimpan bab: hapus dulu bab yang sempat
+        // ter-insert, lalu hapus novelnya, supaya tidak ada
+        // novel tanpa bab (best-effort, abaikan bila gagal).
+        try {
+          await sbJson(
+            "chapters?novel_id=eq." + encodeURIComponent(String(novelId)),
+            { method: "DELETE" },
+          );
+        } catch { /* abaikan */ }
+        try {
+          await sbJson(
+            "novels?id=eq." + encodeURIComponent(String(novelId)),
+            { method: "DELETE" },
+          );
+        } catch { /* abaikan */ }
         return badRequest(
           origin,
           e instanceof Error ? e.message : "Gagal menyimpan bagian novel.",
@@ -545,18 +766,19 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- PATCH /api/novels/:id ----
        Edit naskah yang sudah terbit (hanya pemiliknya).
-       Kepemilikan dicek dengan membandingkan author_id yang
-       dikirim klien dengan author_id novel di database —
-       model yang sama seperti kirim novel baru (MVP, lihat
-       catatan di atas). Status novel tidak bisa diubah. */
+       Kepemilikan dicek dengan membandingkan author_id dari
+       sesi dengan author_id novel di database. Status novel
+       tidak bisa diubah. */
     if (
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "novels"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const novelId = decodeURIComponent(parts[2]);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id) {
-        return badRequest(origin, "author_id wajib diisi.");
+      if (!body) {
+        return badRequest(origin, "Body tidak valid.");
       }
       const rows = await sbJson(
         "novels?id=eq." + encodeURIComponent(novelId),
@@ -565,7 +787,7 @@ async function handler(request: Request): Promise<Response> {
       if (!novel) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      if (String(novel.author_id) !== String(body.author_id)) {
+      if (String(novel.author_id) !== session.author_id) {
         return forbidden(
           origin,
           "Hanya pemilik novel yang bisa mengeditnya.",
@@ -622,17 +844,16 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- DELETE /api/novels/:id ----
        Hapus novel beserta semua babnya (hanya pemilik).
-       author_id dikirim lewat query (?author_id=...).
-       Bab dan ulasan ikut terhapus (ON DELETE CASCADE). */
+       author_id diambil dari sesi (query ?author_id=...
+       diabaikan). Bab dan ulasan ikut terhapus
+       (ON DELETE CASCADE). */
     if (
       request.method === "DELETE" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "novels"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const novelId = decodeURIComponent(parts[2]);
-      const authorId = new URL(request.url).searchParams.get("author_id");
-      if (!authorId) {
-        return badRequest(origin, "author_id wajib diisi.");
-      }
       const rows = await sbJson(
         "novels?id=eq." + encodeURIComponent(novelId),
       ) as NovelRow[];
@@ -640,7 +861,7 @@ async function handler(request: Request): Promise<Response> {
       if (!novel) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      if (String(novel.author_id) !== String(authorId)) {
+      if (String(novel.author_id) !== session.author_id) {
         return forbidden(
           origin,
           "Hanya pemilik novel yang bisa menghapusnya.",
@@ -665,15 +886,14 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "chapters"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
       if (!body || !body.novel_id || !body.title || !body.content) {
         return badRequest(
           origin,
           "novel_id, judul, dan isi wajib diisi.",
         );
-      }
-      if (!body.author_id) {
-        return badRequest(origin, "author_id wajib diisi.");
       }
       const nRows = await sbJson(
         "novels?id=eq." + encodeURIComponent(String(body.novel_id)),
@@ -682,7 +902,7 @@ async function handler(request: Request): Promise<Response> {
       if (!novel) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      if (String(novel.author_id) !== String(body.author_id)) {
+      if (String(novel.author_id) !== session.author_id) {
         return forbidden(
           origin,
           "Hanya pemilik novel yang bisa menambah bab.",
@@ -721,10 +941,12 @@ async function handler(request: Request): Promise<Response> {
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const chapterId = decodeURIComponent(parts[2]);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id) {
-        return badRequest(origin, "author_id wajib diisi.");
+      if (!body) {
+        return badRequest(origin, "Body tidak valid.");
       }
       const chRows = await sbJson(
         "chapters?id=eq." + encodeURIComponent(chapterId),
@@ -737,7 +959,7 @@ async function handler(request: Request): Promise<Response> {
         "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
       ) as NovelRow[];
       const novel = nRows && nRows[0] ? nRows[0] : null;
-      if (!novel || String(novel.author_id) !== String(body.author_id)) {
+      if (!novel || String(novel.author_id) !== session.author_id) {
         return forbidden(
           origin,
           "Hanya pemilik novel yang bisa mengedit bab ini.",
@@ -768,16 +990,15 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---- DELETE /api/chapters/:id ----
        Hapus satu bab (hanya pemilik novelnya).
-       author_id dikirim lewat query (?author_id=...). */
+       author_id diambil dari sesi (query ?author_id=...
+       diabaikan). */
     if (
       request.method === "DELETE" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "chapters"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const chapterId = decodeURIComponent(parts[2]);
-      const authorId = new URL(request.url).searchParams.get("author_id");
-      if (!authorId) {
-        return badRequest(origin, "author_id wajib diisi.");
-      }
       const chRows = await sbJson(
         "chapters?id=eq." + encodeURIComponent(chapterId),
       ) as ChapterRow[];
@@ -789,7 +1010,7 @@ async function handler(request: Request): Promise<Response> {
         "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
       ) as NovelRow[];
       const novel = nRows && nRows[0] ? nRows[0] : null;
-      if (!novel || String(novel.author_id) !== String(authorId)) {
+      if (!novel || String(novel.author_id) !== session.author_id) {
         return forbidden(
           origin,
           "Hanya pemilik novel yang bisa menghapus bab ini.",
@@ -812,6 +1033,8 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "upload-cover"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       let form: FormData;
       try {
         form = await request.formData();
@@ -936,6 +1159,9 @@ async function handler(request: Request): Promise<Response> {
         }),
       }) as NovelRow[];
       const author = rows && rows[0];
+      const token = author && author.id
+        ? await createSession(String(author.id))
+        : "sess_" + randomHex(24);
       return json(
         {
           username: author ? author.username : username,
@@ -946,7 +1172,7 @@ async function handler(request: Request): Promise<Response> {
           avatar_url: author ? ((author.avatar_url as string) || "") : "",
           banner_url: author ? ((author.banner_url as string) || "") : "",
           author_id: author ? author.id : null,
-          token: "sess_" + randomHex(24),
+          token,
         },
         201,
         origin,
@@ -977,9 +1203,10 @@ async function handler(request: Request): Promise<Response> {
       if (!safeEqual(hash, author.password_hash)) {
         return json({ error: "Username atau kata sandi salah." }, 401, origin);
       }
-      /* Token sesi sederhana (BUKAN JWT aman produksi — lihat
-         komentar di kepala file). Token tidak disimpan di
-         server; frontend menyimpannya di localStorage. */
+      /* Token sesi server-side: dibuat + disimpan (sebagai
+         hash) di tabel sessions; frontend menyimpannya di
+         localStorage dan mengirimnya sebagai Bearer token. */
+      const token = await createSession(String(author.id));
       return json(
         {
           username: author.username,
@@ -988,11 +1215,26 @@ async function handler(request: Request): Promise<Response> {
           avatar_url: (author.avatar_url as string) || "",
           banner_url: (author.banner_url as string) || "",
           author_id: author.id,
-          token: "sess_" + randomHex(24),
+          token,
         },
         200,
         origin,
       );
+    }
+
+    /* ---- POST /api/auth/logout ----
+       Hapus sesi yang dipakai dari tabel sessions. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "logout"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      await sbJson(
+        "sessions?token_hash=eq." + encodeURIComponent(session.token_hash),
+        { method: "DELETE" },
+      );
+      return json({ ok: true }, 200, origin);
     }
 
     /* ---- GET /api/novels/:id/comments ---- */
@@ -1023,11 +1265,13 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "comments"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.novel_id || !body.author_id || !body.content) {
+      if (!body || !body.novel_id || !body.content) {
         return badRequest(
           origin,
-          "Novel, penulis, dan isi komentar wajib diisi.",
+          "Novel dan isi komentar wajib diisi.",
         );
       }
       if (!String(body.content).trim()) {
@@ -1035,7 +1279,7 @@ async function handler(request: Request): Promise<Response> {
       }
       const authors = await sbJson(
         "authors?select=display_name&id=eq." +
-          encodeURIComponent(String(body.author_id)),
+          encodeURIComponent(session.author_id),
       ) as Record<string, unknown>[];
       const name = authors && authors[0]
         ? String(authors[0].display_name)
@@ -1044,7 +1288,7 @@ async function handler(request: Request): Promise<Response> {
         method: "POST",
         body: JSON.stringify({
           novel_id: body.novel_id,
-          author_id: body.author_id,
+          author_id: session.author_id,
           author_name: name.slice(0, 80),
           content: String(body.content).slice(0, 1000),
           status: "approved",
@@ -1058,13 +1302,11 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "bookmarks"
     ) {
-      const authorId = url.searchParams.get("author_id");
-      if (!authorId) {
-        return badRequest(origin, "Parameter author_id wajib diisi.");
-      }
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const rows = await sbJson(
         "bookmarks?select=novel_id&author_id=eq." +
-          encodeURIComponent(authorId),
+          encodeURIComponent(session.author_id),
       ) as Record<string, unknown>[];
       return json(
         { novel_ids: (rows || []).map((r) => r.novel_id) },
@@ -1078,11 +1320,13 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "bookmarks" && parts[2] === "toggle"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id || !body.novel_id) {
-        return badRequest(origin, "author_id dan novel_id wajib diisi.");
+      if (!body || !body.novel_id) {
+        return badRequest(origin, "novel_id wajib diisi.");
       }
-      const q = "author_id=eq." + encodeURIComponent(String(body.author_id)) +
+      const q = "author_id=eq." + encodeURIComponent(session.author_id) +
         "&novel_id=eq." + encodeURIComponent(String(body.novel_id));
       const existing = await sbJson(
         "bookmarks?select=novel_id&" + q,
@@ -1094,7 +1338,7 @@ async function handler(request: Request): Promise<Response> {
       await sbJson("bookmarks", {
         method: "POST",
         body: JSON.stringify({
-          author_id: body.author_id,
+          author_id: session.author_id,
           novel_id: body.novel_id,
         }),
       });
@@ -1106,13 +1350,11 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "likes"
     ) {
-      const authorId = url.searchParams.get("author_id");
-      if (!authorId) {
-        return badRequest(origin, "Parameter author_id wajib diisi.");
-      }
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const rows = await sbJson(
         "likes?select=novel_id&author_id=eq." +
-          encodeURIComponent(authorId),
+          encodeURIComponent(session.author_id),
       ) as Record<string, unknown>[];
       return json(
         { novel_ids: (rows || []).map((r) => r.novel_id) },
@@ -1126,11 +1368,13 @@ async function handler(request: Request): Promise<Response> {
       request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "likes" && parts[2] === "toggle"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id || !body.novel_id) {
-        return badRequest(origin, "author_id dan novel_id wajib diisi.");
+      if (!body || !body.novel_id) {
+        return badRequest(origin, "novel_id wajib diisi.");
       }
-      const q = "author_id=eq." + encodeURIComponent(String(body.author_id)) +
+      const q = "author_id=eq." + encodeURIComponent(session.author_id) +
         "&novel_id=eq." + encodeURIComponent(String(body.novel_id));
       const existing = await sbJson(
         "likes?select=novel_id&" + q,
@@ -1142,7 +1386,7 @@ async function handler(request: Request): Promise<Response> {
       await sbJson("likes", {
         method: "POST",
         body: JSON.stringify({
-          author_id: body.author_id,
+          author_id: session.author_id,
           novel_id: body.novel_id,
         }),
       });
@@ -1157,13 +1401,15 @@ async function handler(request: Request): Promise<Response> {
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "auth" && parts[2] === "profile"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id) {
-        return badRequest(origin, "author_id wajib diisi.");
+      if (!body) {
+        return badRequest(origin, "Body tidak valid.");
       }
       const rows = await sbJson(
         "authors?select=display_name,bio,avatar_url,banner_url&id=eq." +
-          encodeURIComponent(String(body.author_id)),
+          encodeURIComponent(session.author_id),
       ) as Record<string, unknown>[];
       if (!rows || !rows.length) {
         return json({ error: "Akun tidak ditemukan." }, 404, origin);
@@ -1196,7 +1442,7 @@ async function handler(request: Request): Promise<Response> {
       const res = await sbFetch("rpc/update_author_profile", {
         method: "POST",
         body: JSON.stringify({
-          p_author_id: body.author_id,
+          p_author_id: session.author_id,
           p_display_name: displayName,
           p_bio: bio,
           p_avatar_url: avatarUrl,
@@ -1220,8 +1466,10 @@ async function handler(request: Request): Promise<Response> {
       request.method === "PATCH" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "auth" && parts[2] === "password"
     ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
       const body = await readJsonBody(request);
-      if (!body || !body.author_id || !isValidPassword(body.new_password)) {
+      if (!body || !isValidPassword(body.new_password)) {
         return badRequest(
           origin,
           "Kata sandi baru minimal 6 karakter.",
@@ -1232,7 +1480,7 @@ async function handler(request: Request): Promise<Response> {
       const res = await sbFetch("rpc/change_author_password", {
         method: "POST",
         body: JSON.stringify({
-          p_author_id: body.author_id,
+          p_author_id: session.author_id,
           p_password_hash: hash,
           p_salt: salt,
         }),
@@ -1244,6 +1492,16 @@ async function handler(request: Request): Promise<Response> {
           origin,
         );
       }
+      // Hapus semua sesi lain milik penulis ini (perangkat lain
+      // ikut logout); sesi yang sedang dipakai tetap jalan.
+      // Best-effort: kata sandi sudah terganti.
+      try {
+        await sbJson(
+          "sessions?author_id=eq." + encodeURIComponent(session.author_id) +
+            "&token_hash=neq." + encodeURIComponent(session.token_hash),
+          { method: "DELETE" },
+        );
+      } catch { /* abaikan */ }
       return json({ ok: true }, 200, origin);
     }
 
@@ -1287,7 +1545,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "check"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       return json({ is_admin: !!adminId }, 200, origin);
     }
 
@@ -1296,7 +1556,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "authors"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const authors = await sbJson(
         "authors?select=id,username,display_name,bio,created_at&order=created_at.asc",
@@ -1337,7 +1599,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "authors"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const targetId = decodeURIComponent(parts[3]);
       const patch: Record<string, unknown> = {};
@@ -1367,7 +1631,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "authors"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const targetId = decodeURIComponent(parts[3]);
       if (targetId === adminId) {
@@ -1387,7 +1653,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "novels"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const novelId = decodeURIComponent(parts[3]);
       const rows = await sbJson(
@@ -1452,7 +1720,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "novels"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const novelId = decodeURIComponent(parts[3]);
       const rows = await sbJson(
@@ -1481,7 +1751,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "chapters"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       if (!body || !body.novel_id || !body.title || !body.content) {
         return badRequest(
@@ -1525,7 +1797,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "chapters"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const chapterId = decodeURIComponent(parts[3]);
       const chRows = await sbJson(
@@ -1562,7 +1836,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "chapters"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const chapterId = decodeURIComponent(parts[3]);
       const chRows = await sbJson(
@@ -1582,7 +1858,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "banners"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const rows = await sbJson(
         "site_banners?select=*&order=sort_order.asc&order=created_at.asc",
@@ -1596,7 +1874,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "banners"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       if (!body || !body.title || !body.image_url) {
         return badRequest(origin, "Judul dan gambar banner wajib diisi.");
@@ -1631,7 +1911,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "banners"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const bannerId = decodeURIComponent(parts[3]);
       const targets = ["beranda", "jelajahi", "peringkat", "event", "tulis", "perpustakaan", "akun"];
@@ -1667,7 +1949,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "banners"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const bannerId = decodeURIComponent(parts[3]);
       await sbJson("site_banners?id=eq." + encodeURIComponent(bannerId), {
@@ -1681,7 +1965,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "events"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const rows = await sbJson(
         "site_events?select=*&order=sort_order.asc&order=created_at.asc",
@@ -1695,7 +1981,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "events"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       if (!body || !String(body.title || "").trim()) {
         return badRequest(origin, "Judul event wajib diisi.");
@@ -1719,7 +2007,9 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "admin" && parts[2] === "events"
     ) {
       const body = await readJsonBody(request);
-      const adminId = await adminAuthorId(request, body);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const eventId = decodeURIComponent(parts[3]);
       const patch: Record<string, unknown> = {};
@@ -1745,7 +2035,9 @@ async function handler(request: Request): Promise<Response> {
       request.method === "DELETE" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "admin" && parts[2] === "events"
     ) {
-      const adminId = await adminAuthorId(request, null);
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const eventId = decodeURIComponent(parts[3]);
       await sbJson("site_events?id=eq." + encodeURIComponent(eventId), {

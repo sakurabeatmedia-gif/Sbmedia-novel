@@ -20,14 +20,16 @@
 --     bisa mengubah status naskah, menghapus data, dan membaca
 --     hash kata sandi tanpa batas. Karena itu service_role
 --     TIDAK PERNAH dipakai di sini, baik di website maupun di
---     Edge Function. Kurasi (mengubah status pending -> approved)
---     dilakukan manual oleh pemilik di Supabase Dashboard.
+--     Edge Function. Tidak ada kurasi manual: naskah baru langsung
+--     tayang dengan status 'approved' (Edge Function memaksa
+--     status 'approved' saat insert).
 --
 --   - Semua tabel memakai RLS.
 --   - Pengunjung (anon, lewat Edge Function) boleh MEMBACA novel/bab/
 --     ulasan yang sudah berstatus 'approved'.
 --   - Pengunjung boleh MENGIRIM novel/bab/ulasan baru, tapi
---     status awalnya selalu 'pending' (menunggu kurasi).
+--     status awalnya selalu 'approved' (langsung tayang,
+--     tanpa antrean kurasi).
 --   - Tabel authors: anon boleh membaca data akun (untuk login)
 --     dan mendaftarkan akun baru. Hash kata sandi memang
 --     tersimpan di tabel ini, tapi kata sandi aslinya tidak
@@ -61,7 +63,7 @@ create table if not exists public.novels (
   author_name text not null,
   author_id uuid references public.authors (id) on delete set null,
   genre text not null,
-  -- Genre: 1-4 genre per novel (array). genre = genre pertama
+  -- Genre: 1-10 genre per novel (array). genre = genre pertama
   -- (utama), untuk kompatibilitas. Boleh genre tulisan sendiri.
   genres text[] not null default '{}',
   synopsis text not null default '',
