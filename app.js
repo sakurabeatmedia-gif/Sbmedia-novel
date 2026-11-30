@@ -232,8 +232,10 @@ function cardHTML(n){let g=(n.genres||[]).slice(0,2).map(x=>'<span class="tag">'
    Isi ticker HARUS jujur: info program royalti (akan datang, belum ada
    penerima), pengumuman dari data event live, jumlah novel dari data
    live, dan penulis terpopuler dari data baca nyata. Syarat pengajuan
-   kontrak royalti (dari pemilik): novel dibaca 1.000+ kali di beberapa
-   novel penulis — syarat pengajuan, bukan jaminan diterima. JANGAN
+   kontrak royalti (dari pemilik, aturan PER NOVEL): minimal SATU novel
+   sudah dibaca 1.000+ kali; tiap novel dinilai sendiri; novel di bawah
+   1.000 pembaca tetap gratis, belum bisa dikunci koin. Syarat pengajuan,
+   bukan jaminan diterima. JANGAN
    menambahkan nama penerima royalti/hadiah, jumlah hadiah, atau
    tanggal karangan. */
 let _tickerHTML='';
@@ -275,16 +277,18 @@ function renderTicker(){
   info.push('Mulai nanti bukan cuma hadiah sekali menang: penulis terpilih dapat kontrak royalti dan penghasilan berkelanjutan.');
   info.push('Event lama segera berganti jadi pembagian royalti — tulis yang serius, kontrak hanya untuk penulis terpilih.');
   info.push('Sistem baru segera hadir: royalti untuk penulis terpilih. Tidak semua novel dikunci koin — yang bagus tetap bisa dibaca gratis.');
-  /* --- (b2) Syarat pengajuan kontrak royalti (dari pemilik, 2026-12-01):
-         novel harus sudah dibaca 1.000+ kali — bukan cuma 1 bab atau satu
-         novel, tapi di BEBERAPA novel milik penulis itu. Ini syarat
-         PENGAJUAN, bukan jaminan diterima — kontrak tetap hanya untuk
-         penulis terpilih. Angka 1.000 adalah syarat dari pemilik, bukan
-         dari data live. --- */
-  info.push('Syarat ajukan kontrak royalti: novelmu sudah dibaca 1.000+ kali — bukan cuma satu bab, tapi di beberapa novelmu.');
-  info.push('Tembus 1.000 pembaca di beberapa novelmu? Saatnya ajukan kontrak royalti.');
-  info.push('Satu novel ramai belum cukup — kontrak royalti untuk penulis yang beberapa novelnya sudah dibaca 1.000+ kali.');
-  info.push('Kejar 1.000+ pembaca di beberapa novelmu, lalu ajukan kontrak royalti — pengajuan bukan jaminan, kontrak hanya untuk penulis terpilih.');
+  /* --- (b2) Syarat pengajuan kontrak royalti (dari pemilik, koreksi
+         2026-12-01 — MENGGANTIKAN "beberapa novel" yang salah): aturan
+         PER NOVEL — minimal SATU novel sudah dibaca 1.000+ kali; tiap
+         novel dinilai sendiri (10 novel = 10.000 pembaca bila semuanya
+         mau masuk sistem koin); novel di bawah 1.000 pembaca TETAP
+         gratis, belum bisa dikunci koin. Ini syarat PENGAJUAN, bukan
+         jaminan diterima — kontrak tetap hanya untuk penulis terpilih.
+         Angka 1.000 adalah syarat dari pemilik, bukan dari data live. --- */
+  info.push('Satu novelmu dibaca 1.000+ kali? Novel itu bisa masuk sistem koin dan kamu bisa ajukan kontrak royalti.');
+  info.push('Tiap novel dinilai sendiri: tembus 1.000 pembaca, novel itu naik ke sistem koin. Punya 10 novel? Kejar 10.000 pembaca.');
+  info.push('Novel di bawah 1.000 pembaca tetap gratis — belum bisa dikunci koin. Kejar dulu seribunya.');
+  info.push('Syarat ajukan kontrak royalti: minimal satu novelmu sudah dibaca 1.000+ kali. Pengajuan bukan jaminan, kontrak hanya untuk penulis terpilih.');
   /* --- (c) Info program royalti --- */
   info.push('Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.');
   info.push('Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.');
