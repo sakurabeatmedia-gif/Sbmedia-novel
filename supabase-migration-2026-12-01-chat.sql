@@ -206,10 +206,12 @@ begin
   returning * into v_row;
 
   -- Pangkas: hanya 200 pesan terbaru yang disimpan.
-  delete from public.chat_messages
-  where id in (
-    select id from public.chat_messages
-    order by created_at desc offset 200
+  -- (Kolom harus dikualifikasi alias: di dalam subquery, `id`
+  --  tanpa alias ambigu antara target DELETE dan FROM subquery.)
+  delete from public.chat_messages cm
+  where cm.id in (
+    select c.id from public.chat_messages c
+    order by c.created_at desc offset 200
   );
 
   return query select
