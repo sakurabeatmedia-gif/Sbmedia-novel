@@ -3,7 +3,12 @@
 body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--text)}
 body.dark{--bg:#17121f;--card:#241a33;--text:#f5f0ff;--muted:#b8a8cc;--line:#3a2a4d;color-scheme:dark}
 a{color:inherit;text-decoration:none}button{cursor:pointer;font-family:inherit;color:inherit}
-header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.95);border-bottom:1px solid var(--line)}body.dark header{background:rgba(23,18,31,.95)}
+/* Header: background PEKAT + z-index di atas slot iklan in-page
+   (Monetag menyisipkan elemen iklan yang dulu menutupi header/
+   nav di HP). Vignette overlay tetap milik jaringan iklan dan
+   tidak bisa diatur dari sini — yang diperbaiki adalah header
+   tidak lagi tertutup elemen iklan biasa di halaman. */
+header{position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--line)}
 .topbar{max-width:1360px;margin:auto;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{font-size:24px;font-weight:900}.logo span{color:var(--purple)}
 nav{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{border:0;background:transparent;padding:9px 13px;border-radius:999px;font-weight:700;font-size:14px}nav button.active,nav button:hover{background:#f3e8ff;color:var(--purple)}
@@ -219,3 +224,50 @@ body.dark .form input[type=datetime-local]{background:#2e2142}
 .contract-badge.eligible{background:#dbeafe;color:#1d4ed8}
 .contract-badge.free,.contract-badge.words,.contract-badge.checking{background:#f3f4f6;color:#4b5563}
 body.dark .contract-badge.free,body.dark .contract-badge.words,body.dark .contract-badge.checking{background:#3a2a4d;color:#b8a8cc}
+
+/* ===== Dashboard Akun ala Fizzo (2026-12-01): hub navigasi ===== */
+.acc-menu{padding:6px 20px 0}
+.menu-group{margin-top:18px}
+.menu-group h4{margin:0 0 8px;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.menu-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:8px;font-size:15px}
+.menu-row:hover{border-color:var(--purple)}
+.menu-ic{font-size:20px;width:28px;text-align:center;flex-shrink:0}
+.menu-tx{flex:1;min-width:0}
+.menu-tx b{display:block;font-size:15px}
+.menu-tx i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+.menu-badge{background:#f3e8ff;color:#6d28d9;font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;flex-shrink:0}
+body.dark .menu-badge{background:#3a2a4d;color:#e9d5ff}
+.menu-chev{font-size:20px;color:var(--muted);flex-shrink:0}
+.menu-danger .menu-tx b{color:#dc2626}
+
+/* ===== Koin Saya ===== */
+.coin-balance{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:18px;padding:22px;text-align:center;margin:16px 0}
+.coin-balance span{display:block;font-size:13px;opacity:.9}
+.coin-balance b{display:block;font-size:42px;line-height:1.2}
+.topup-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+@media(max-width:720px){.topup-grid{grid-template-columns:repeat(2,1fr)}}
+.topup-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+.topup-card b{font-size:18px}
+.topup-card span{font-size:14px;color:var(--muted)}
+.topup-best{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+.ledger-row{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+
+/* ===== Misi Harian ===== */
+.checkin-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0}
+@media(max-width:720px){.checkin-strip{grid-template-columns:repeat(4,1fr)}}
+.checkin-day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:12px}
+.checkin-day span{display:block;color:var(--muted);margin-bottom:4px}
+.checkin-day b{display:block;font-size:14px}
+.checkin-day i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:4px}
+.checkin-day.done{background:#dcfce7;border-color:#86efac}
+.checkin-day.done b{color:#15803d}
+.checkin-day.today{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+.checkin-day.today i{color:var(--purple);font-weight:800}
+body.dark .checkin-day.done{background:#14532d;border-color:#22c55e}
+.mission-row{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.mission-info{flex:1;min-width:0}
+.mission-info b{font-size:15px}
+
+/* ===== Undang Teman ===== */
+.ref-code{font-size:28px;font-weight:900;letter-spacing:2px;text-align:center;background:var(--bg);border:1px dashed var(--purple);border-radius:12px;padding:14px;margin-top:6px;word-break:break-all}
+.ref-url{font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}

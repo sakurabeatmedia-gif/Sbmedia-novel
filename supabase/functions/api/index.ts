@@ -55,6 +55,13 @@
      GET  /api/contracts/mine         daftar pengajuan kontrak user (butuh sesi)
      POST /api/contracts/apply        ajukan kontrak untuk novel sendiri (butuh sesi)
      POST /api/contracts/:id/cancel   batalkan pengajuan yang masih ditinjau (butuh sesi)
+     GET  /api/coins/balance          saldo koin user (butuh sesi; 1 koin = Rp100)
+     GET  /api/coins/history          riwayat koin / ledger (butuh sesi)
+     GET  /api/missions               status misi harian hari ini (butuh sesi)
+     POST /api/missions/claim         klaim hadiah misi (butuh sesi; validasi server)
+     POST /api/missions/reading-heartbeat  tambah detik baca hari ini (butuh sesi)
+     GET  /api/referrals/mine         kode + URL undangan + statistik (butuh sesi)
+     POST /api/referrals/attach       tautkan akun ini ke pengundang (butuh sesi)
      POST /api/follows/toggle         ikuti/berhenti ikuti penulis
      GET  /api/follows                penulis yang diikuti user
      GET  /api/notifications          notifikasi user (butuh sesi)
@@ -158,6 +165,33 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
    atau menampilkannya di log/respons. */
 const SUPABASE_SERVICE_ROLE_KEY =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+/* Nilai koin FINAL (perintah pemilik, 2026-12-01): 1 koin =
+   Rp100. Paket top-up: Rp10.000 = 100 koin, Rp25.000 = 250
+   koin, Rp50.000 = 500 koin, Rp100.000 = 1.000 koin + bonus
+   150 koin (total 1.150). JANGAN pakai angka draf lama
+   (1 koin = Rp10). Pembayaran (top-up) BELUM ada — gateway
+   + NPWP masih diurus; konstanta ini dipakai untuk
+   menampilkan nilai koin dan hadiah misi/referral.
+   GATEWAY: MIDTRANS (keputusan pemilik 2026-12-01).
+   Tarif resmi Midtrans (halaman pricing; tarif perusahaan
+   produk digital bisa berbeda — mengikuti kontrak):
+   QRIS 0,7% (sudah termasuk PPN); GoPay/ShopeePay 2%;
+   DANA/OVO 1,5% (efektif ±1,665%); VA Rp4.000 (efektif
+   ±Rp4.440); kartu kredit 2,9% + Rp2.000 (efektif ±3,22%
+   + Rp2.220); Indomaret/Alfamart Rp5.000 (±Rp5.550).
+   MINIMUM PER METODE (skenario terburuk sudah dihitung,
+   semua positif): paket 10K HANYA QRIS + e-wallet;
+   paket 25K semua metode KECUALI Indomaret; paket 50K/100K
+   semua metode (Indomaret min 50K); kartu kredit min 25K;
+   VA min 25K. Biaya payout penulis: bank Rp5.000/tx,
+   GoPay Rp1.000/tx — dorong pencairan via e-wallet.
+   HADIAH REFERRAL FINAL (2026-12-01): 10% dari top-up
+   PERTAMA teman, dalam koin, MAKSIMAL 100 koin (10K → 10,
+   25K → 25, 50K → 50, 100K → 100). Dihitung server di RPC
+   grant_referral_reward — jangan hitung di frontend. */
+const COIN_VALUE_RP = 100;
+const REFERRAL_REWARD_RATE = 0.10;
+const REFERRAL_REWARD_MAX_COINS = 100;
 /* Login Google (OAuth 2.0 Authorization Code Flow, tanpa
    library): client ID/secret HANYA dari secrets Edge Function,
    tidak pernah hardcode. Redirect URI harus persis sama dengan
@@ -2361,6 +2395,24 @@ async function handler(request: Request): Promise<Response> {
         },
       ) as NovelRow[];
       const author = rows && rows[0];
+      // Referral (?ref=KODE di URL daftar): tautkan akun baru ke
+      // pengundang. Tidak pernah menggagalkan registrasi —
+      // kode salah / sudah punya pengundang = diabaikan diam-diam
+      // (RPC mengembalikan false, bukan error).
+      if (author && author.id && body.ref && typeof body.ref === "string") {
+        const refCode = body.ref.trim().toUpperCase();
+        if (/^[A-Z0-9-]{3,32}$/.test(refCode)) {
+          try {
+            await sbFetch("rpc/register_referral", {
+              method: "POST",
+              body: JSON.stringify({
+                p_code: refCode,
+                p_invitee_id: String(author.id),
+              }),
+            });
+          } catch (_e) { /* referral opsional — abaikan */ }
+        }
+      }
       const token = author && author.id
         ? await createSession(String(author.id))
         : "sess_" + randomHex(24);
@@ -3250,6 +3302,218 @@ async function handler(request: Request): Promise<Response> {
       }
       const row = Array.isArray(data) && data[0] ? data[0] : null;
       return json({ ok: true, application: row }, 200, origin);
+    }
+
+    /* ---- Koin, misi harian & referral (migrasi 2026-12-01-coins) ----
+       Pola sama seperti kontrak: RPC SECURITY DEFINER lewat
+       tryRpc; bila RPC belum ada (migrasi belum dijalankan),
+       jawab 503 yang jujur "belum aktif", bukan error samar.
+       1 koin = Rp100 (COIN_VALUE_RP). Validasi misi selalu di
+       sisi server (RPC): progres baca dari akumulasi server,
+       like/komentar harus benar-benar ada hari ini, satu klaim
+       per misi per hari. Check-in = siklus 7 hari: hari 1,2,4,
+       5,6 = 1 koin; hari 3 & 7 = 3 koin; bolos = streak reset.
+       Referral: hadiah 10% top-up pertama teman (maks 100
+       koin) — dihitung RPC grant_referral_reward, dipanggil
+       endpoint top-up nanti; endpoint ini TIDAK memberi hadiah. */
+    const COINS_503 =
+      "Fitur koin & misi belum aktif. Jalankan migrasi supabase-migration-2026-12-01-coins.sql dulu.";
+
+    /* ---- GET /api/coins/balance ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "coins" && parts[2] === "balance"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const rows = await tryRpc("get_coin_balance", {
+        p_token_hash: session.token_hash,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      return json(
+        {
+          balance: Number((rows[0] || {}).balance) || 0,
+          coin_value_rp: COIN_VALUE_RP,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/coins/history ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "coins" && parts[2] === "history"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const rows = await tryRpc("get_coin_history", {
+        p_token_hash: session.token_hash,
+        p_limit: 50,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      return json(rows || [], 200, origin);
+    }
+
+    /* ---- GET /api/missions ---- */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "missions"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const rows = await tryRpc("get_mission_status", {
+        p_token_hash: session.token_hash,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      return json(rows || [], 200, origin);
+    }
+
+    /* ---- POST /api/missions/claim ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "missions" && parts[2] === "claim"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      if (!body || !body.mission_key) {
+        return badRequest(origin, "mission_key wajib diisi.");
+      }
+      const res = await sbFetch("rpc/claim_mission", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_mission_key: String(body.mission_key),
+        }),
+      });
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        const msg = (data && typeof data === "object" &&
+          String(
+            (data as Record<string, unknown>).message || "",
+          )) || "";
+        if (
+          res.status === 404 || /Could not find the function/i.test(msg)
+        ) {
+          return json({ error: COINS_503 }, 503, origin);
+        }
+        return json({ error: msg || "Klaim misi gagal." }, 400, origin);
+      }
+      const row = Array.isArray(data) && data[0] ? data[0] : {};
+      return json(
+        {
+          ok: true,
+          reward: Number(row.reward) || 0,
+          balance: Number(row.balance) || 0,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/missions/reading-heartbeat ----
+       Dipanggil reader tiap 60 detik saat membaca aktif
+       (modal reader terbuka + tab terlihat). Server yang
+       mengakumulasi — klien tidak bisa mengklaim detik
+       seenaknya: maksimal 300 detik per panggilan dan total
+       harian maks 4 jam (dibatasi di RPC). */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "missions" && parts[2] === "reading-heartbeat"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      const secs = parseInt(String(body?.seconds ?? 0), 10);
+      if (!body || isNaN(secs) || secs < 1 || secs > 300) {
+        return badRequest(origin, "seconds harus 1–300.");
+      }
+      const rows = await tryRpc("add_reading_seconds", {
+        p_token_hash: session.token_hash,
+        p_seconds: secs,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      const row = rows[0] || {};
+      return json(
+        { ok: true, day: row.day || null, seconds: Number(row.seconds) || 0 },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/referrals/mine ---- */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "referrals" && parts[2] === "mine"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const rows = await tryRpc("get_my_referral", {
+        p_token_hash: session.token_hash,
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      const row = rows[0] || {};
+      return json(
+        {
+          code: row.code || "",
+          invite_url: row.invite_url || "",
+          invited_count: Number(row.invited_count) || 0,
+          rewarded_count: Number(row.rewarded_count) || 0,
+          pending_count: Number(row.pending_count) || 0,
+          earned_coins: Number(row.earned_coins) || 0,
+          reward_rate: REFERRAL_REWARD_RATE,
+          reward_max_coins: REFERRAL_REWARD_MAX_COINS,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/referrals/attach ----
+       Dipakai frontend setelah login Google bila akun baru
+       dibuat lewat link undangan (?ref=). RPC yang menolak
+       bila kode tidak ada, pengundang = diri sendiri, akun
+       sudah lama dibuat, atau sudah punya pengundang. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "referrals" && parts[2] === "attach"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      if (!body || !body.ref_code) {
+        return badRequest(origin, "ref_code wajib diisi.");
+      }
+      const rows = await tryRpc("attach_referral", {
+        p_token_hash: session.token_hash,
+        p_code: String(body.ref_code).toUpperCase(),
+      }) as Record<string, unknown>[] | null;
+      if (rows === null) {
+        return json({ error: COINS_503 }, 503, origin);
+      }
+      const row = rows[0] || {};
+      return json(
+        { ok: !!row.ok, inviter_name: row.inviter_name || null },
+        200,
+        origin,
+      );
     }
 
     /* ---- POST /api/follows/toggle ---- */
