@@ -62,6 +62,11 @@
      POST /api/missions/reading-heartbeat  tambah detik baca hari ini (butuh sesi)
      GET  /api/referrals/mine         kode + URL undangan + statistik (butuh sesi)
      POST /api/referrals/attach       tautkan akun ini ke pengundang (butuh sesi)
+     GET  /api/chat/messages          100 pesan chat global terakhir (publik)
+     POST /api/chat/send              kirim pesan chat (butuh sesi; umur akun 24 jam)
+     POST /api/chat/report            laporkan pesan chat (butuh sesi)
+     POST /api/chat/delete            hapus pesan chat (admin)
+     POST /api/chat/mute              bisukan akun di chat (admin)
      POST /api/follows/toggle         ikuti/berhenti ikuti penulis
      GET  /api/follows                penulis yang diikuti user
      GET  /api/notifications          notifikasi user (butuh sesi)
@@ -3592,6 +3597,318 @@ async function handler(request: Request): Promise<Response> {
         200,
         origin,
       );
+    }
+
+    /* ---- Chat Global (keputusan user 2026-12-01 04:57 WIB) ----
+       Satu ruang chat supaya user saling berinteraksi dan penulis
+       bisa promosi langsung ke pembaca. Moderasi ikut dari hari
+       pertama — bukan chat polos:
+         - Tamu hanya MEMBACA; kirim butuh login + umur akun
+           minimal 24 jam (dicek Edge di sini DAN di RPC).
+         - Rate limit + pangkas 200 pesan ditegakkan RPC
+           chat_send_message (atomik, pola sama seperti
+           claim_mission): jeda 5 detik, maks 6 pesan/menit.
+         - Filter kata kasar (ID + EN, dasar) + blokir tautan
+           untuk akun berumur di bawah 7 hari dicek di sini
+           (daftar kata lebih mudah dirawat di kode TS).
+         - Panjang pesan maks 500 karakter, teks saja.
+         - Hapus (soft delete) & bisukan hanya admin (email
+           pemilik, pola ADMIN_EMAIL yang sama seperti CMS).
+         - Bila migrasi chat belum dijalankan, jawab 503 yang
+           jujur — bukan error samar, bukan pesan palsu. */
+    const CHAT_503 =
+      "Fitur chat global belum aktif. Jalankan migrasi supabase-migration-2026-12-01-chat.sql dulu.";
+    const CHAT_MAX_LEN = 500;
+    const CHAT_BAD_WORDS = [
+      // Indonesia (dasar)
+      "anjing", "bangsat", "kontol", "memek", "tolol", "goblok", "babi",
+      "jancuk", "jancok", "kampret", "asu", "bajingan", "bego", "brengsek",
+      "ngentot", "ngewe", "pepek", "lonte", "pelacur", "sundal", "taik",
+      "jembot", "coli", "sange",
+      // Inggris (dasar)
+      "fuck", "shit", "bitch", "dick", "pussy", "cock", "whore", "slut",
+      "bastard", "asshole", "cunt", "wank", "porn",
+    ];
+    const CHAT_URL_RE = /(https?:\/\/|www\.)[^\s]+/i;
+    const CHAT_DOMAIN_RE =
+      /\b[a-z0-9-]+\.(com|net|org|id|xyz|me|gg|ly|co|io|app|site|online|top|club|fun|link|store|shop|info|biz)\b/i;
+    function chatHasBadWord(text: string): boolean {
+      const tokens = text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+      return tokens.some((t) => CHAT_BAD_WORDS.includes(t));
+    }
+    function chatHasUrl(text: string): boolean {
+      return CHAT_URL_RE.test(text) || CHAT_DOMAIN_RE.test(text);
+    }
+    function chatRpcError(
+      res: Response,
+      data: unknown,
+      fallback: string,
+      origin: string,
+    ): Response {
+      const msg = (data && typeof data === "object" &&
+        String(
+          (data as Record<string, unknown>).message || "",
+        )) || "";
+      if (
+        res.status === 404 || /Could not find the function/i.test(msg)
+      ) {
+        return json({ error: CHAT_503 }, 503, origin);
+      }
+      return json({ error: msg || fallback }, 400, origin);
+    }
+
+    /* ---- GET /api/chat/messages ---- (publik, tamu boleh baca) */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chat" && parts[2] === "messages"
+    ) {
+      let rows: Record<string, unknown>[];
+      try {
+        rows = await sbJson(
+          "chat_messages?select=id,author_id,author_name,author_username,body,created_at&deleted=eq.false&order=created_at.desc&limit=100",
+        ) as Record<string, unknown>[];
+      } catch (_e) {
+        return json({ error: CHAT_503 }, 503, origin);
+      }
+      const list = (rows || []).slice().reverse();
+      // Lencana: Admin (email == ADMIN_EMAIL) / Penulis (>=1 novel approved).
+      const ids = [...new Set(list.map((m) => String(m.author_id || "")))]
+        .filter(Boolean);
+      const adminIds = new Set<string>();
+      const authorIds = new Set<string>();
+      if (ids.length) {
+        try {
+          const auths = await sbJson(
+            "authors?select=id,email&id=in.(" +
+              ids.map((x) => encodeURIComponent(x)).join(",") + ")",
+          ) as Record<string, unknown>[];
+          (auths || []).forEach((a) => {
+            if (String(a.email || "").toLowerCase() === ADMIN_EMAIL) {
+              adminIds.add(String(a.id));
+            }
+          });
+        } catch (_e) { /* badge admin gagal: lanjut tanpa badge */ }
+        try {
+          const novs = await sbJson(
+            "novels?select=author_id&status=eq.approved&author_id=in.(" +
+              ids.map((x) => encodeURIComponent(x)).join(",") + ")",
+          ) as Record<string, unknown>[];
+          (novs || []).forEach((n) => authorIds.add(String(n.author_id)));
+        } catch (_e) { /* badge penulis gagal: lanjut tanpa badge */ }
+      }
+      return json(
+        {
+          messages: list.map((m) => ({
+            id: m.id,
+            author_id: m.author_id,
+            author_name: m.author_name,
+            author_username: m.author_username,
+            body: m.body,
+            created_at: m.created_at,
+            badge: adminIds.has(String(m.author_id))
+              ? "admin"
+              : (authorIds.has(String(m.author_id)) ? "penulis" : null),
+          })),
+          count: list.length,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/chat/send ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chat" && parts[2] === "send"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      const text = body && typeof body.body === "string"
+        ? body.body.trim()
+        : "";
+      if (!text) return badRequest(origin, "Pesan tidak boleh kosong.");
+      if (text.length > CHAT_MAX_LEN) {
+        return badRequest(origin, "Pesan maksimal 500 karakter.");
+      }
+      // Umur akun: >= 24 jam untuk kirim; < 7 hari tidak boleh kirim tautan.
+      // (RPC chat_send_message memvalidasi umur 24 jam sekali lagi.)
+      let createdAt = "";
+      try {
+        const auths = await sbJson(
+          "authors?select=created_at&id=eq." +
+            encodeURIComponent(session.author_id),
+        ) as Record<string, unknown>[];
+        createdAt = auths && auths[0]
+          ? String(auths[0].created_at || "")
+          : "";
+      } catch (_e) { /* lanjut: RPC yang memvalidasi */ }
+      const ageMs = createdAt
+        ? Date.now() - new Date(createdAt).getTime()
+        : Infinity;
+      if (ageMs < 24 * 60 * 60 * 1000) {
+        return badRequest(
+          origin,
+          "Akunmu masih baru — chat global baru bisa dipakai 24 jam setelah daftar.",
+        );
+      }
+      if (chatHasBadWord(text)) {
+        return badRequest(
+          origin,
+          "Pesanmu mengandung kata yang tidak diperbolehkan.",
+        );
+      }
+      if (ageMs < 7 * 24 * 60 * 60 * 1000 && chatHasUrl(text)) {
+        return badRequest(
+          origin,
+          "Akun baru belum bisa mengirim tautan — tunggu sampai akunmu berumur 7 hari.",
+        );
+      }
+      const res = await sbFetch("rpc/chat_send_message", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_body: text,
+        }),
+      });
+      const rtext = await res.text();
+      let data: unknown = null;
+      try {
+        data = rtext ? JSON.parse(rtext) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        return chatRpcError(res, data, "Gagal mengirim pesan.", origin);
+      }
+      const row = Array.isArray(data) && data[0] ? data[0] : {};
+      return json({ ok: true, id: row.id || null }, 200, origin);
+    }
+
+    /* ---- POST /api/chat/report ---- */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chat" && parts[2] === "report"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      const messageId = body && body.message_id
+        ? String(body.message_id)
+        : "";
+      if (!messageId) return badRequest(origin, "message_id wajib diisi.");
+      const reason = body && typeof body.reason === "string"
+        ? body.reason.trim().slice(0, 200)
+        : "";
+      // Pesan harus ada & belum dihapus.
+      let found: Record<string, unknown>[];
+      try {
+        found = await sbJson(
+          "chat_messages?select=id&deleted=eq.false&id=eq." +
+            encodeURIComponent(messageId),
+        ) as Record<string, unknown>[];
+      } catch (_e) {
+        return json({ error: CHAT_503 }, 503, origin);
+      }
+      if (!found || !found.length) {
+        return badRequest(origin, "Pesan tidak ditemukan.");
+      }
+      try {
+        await sbJson("chat_reports", {
+          method: "POST",
+          body: JSON.stringify({
+            message_id: messageId,
+            reporter_id: session.author_id,
+            reason,
+          }),
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "";
+        if (/duplicate|unique/i.test(msg)) {
+          return badRequest(origin, "Pesan ini sudah kamu laporkan.");
+        }
+        return json({ error: msg || "Gagal mengirim laporan." }, 400, origin);
+      }
+      return json({ ok: true }, 200, origin);
+    }
+
+    /* ---- POST /api/chat/delete ---- (admin saja) */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chat" && parts[2] === "delete"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
+      if (!adminId) return adminOnly(origin);
+      const body = await readJsonBody(request);
+      const messageId = body && body.message_id
+        ? String(body.message_id)
+        : "";
+      if (!messageId) return badRequest(origin, "message_id wajib diisi.");
+      const res = await sbFetch("rpc/chat_delete_message", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_message_id: messageId,
+          p_admin_email: ADMIN_EMAIL,
+        }),
+      });
+      const rtext = await res.text();
+      let data: unknown = null;
+      try {
+        data = rtext ? JSON.parse(rtext) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        return chatRpcError(res, data, "Gagal menghapus pesan.", origin);
+      }
+      return json({ ok: true }, 200, origin);
+    }
+
+    /* ---- POST /api/chat/mute ---- (admin saja, durasi 1–720 jam) */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "chat" && parts[2] === "mute"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const adminId = await adminAuthorId(session.author_id);
+      if (!adminId) return adminOnly(origin);
+      const body = await readJsonBody(request);
+      const targetId = body && body.author_id ? String(body.author_id) : "";
+      const hours = parseInt(String(body?.hours ?? 0), 10);
+      if (!targetId) return badRequest(origin, "author_id wajib diisi.");
+      if (isNaN(hours) || hours < 1 || hours > 720) {
+        return badRequest(origin, "Durasi bisu harus 1–720 jam.");
+      }
+      const reason = body && typeof body.reason === "string"
+        ? body.reason.trim().slice(0, 200)
+        : "";
+      const res = await sbFetch("rpc/chat_mute_user", {
+        method: "POST",
+        body: JSON.stringify({
+          p_token_hash: session.token_hash,
+          p_target_id: targetId,
+          p_hours: hours,
+          p_reason: reason,
+          p_admin_email: ADMIN_EMAIL,
+        }),
+      });
+      const rtext = await res.text();
+      let data: unknown = null;
+      try {
+        data = rtext ? JSON.parse(rtext) : null;
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok) {
+        return chatRpcError(res, data, "Gagal membisukan akun.", origin);
+      }
+      // RPC mengembalikan skalar timestamptz (bukan tabel).
+      const until = typeof data === "string" ? data : null;
+      return json({ ok: true, muted_until: until }, 200, origin);
     }
 
     /* ---- POST /api/follows/toggle ---- */
