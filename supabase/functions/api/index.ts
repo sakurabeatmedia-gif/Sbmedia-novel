@@ -12,6 +12,14 @@
    BUKAN di file):
      supabase secrets set SUPABASE_URL=...
      supabase secrets set SUPABASE_ANON_KEY=...
+     supabase secrets set GOOGLE_CLIENT_ID=...
+     supabase secrets set GOOGLE_CLIENT_SECRET=...
+   (GOOGLE_CLIENT_ID/SECRET hanya untuk login Google — dari
+   Google Cloud Console, OAuth client tipe Web; redirect URI
+   yang didaftarkan: https://novel.sbmedia.my.id/ . Bila
+   keduanya belum di-set, endpoint login Google menjawab 503
+   "Login Google belum diaktifkan" dan login Nama + Kata
+   Sandi tetap jalan.)
 
    PERINGATAN: JANGAN PERNAH memasukkan service role key ke
    secrets Edge Function sekalipun. Function ini sengaja memakai
@@ -50,6 +58,8 @@
      POST /api/upload-cover           unggah sampul novel (multipart)
      POST /api/auth/register          daftar akun penulis
      POST /api/auth/login             masuk akun penulis
+     GET  /api/auth/google/url        URL authorize login Google (?state=...)
+     POST /api/auth/google            tukar code Google -> sesi (buat/link akun)
      POST /api/auth/logout            keluar (hapus sesi)
      PATCH /api/auth/profile          ubah nama tampilan & bio
      PATCH /api/auth/password         ganti kata sandi
@@ -110,6 +120,17 @@ const ALLOWED_ORIGINS = [
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+/* Login Google (OAuth 2.0 Authorization Code Flow, tanpa
+   library): client ID/secret HANYA dari secrets Edge Function,
+   tidak pernah hardcode. Redirect URI harus persis sama dengan
+   yang didaftarkan di Google Cloud Console (Authorized
+   redirect URIs) dan yang dikirim frontend (location.origin
+   + "/"). Skema tabel: supabase-migration-2026-11-30-google-auth.sql
+   (authors.google_id/email unik, password_hash/salt boleh NULL
+   karena akun Google tidak punya kata sandi). */
+const GOOGLE_CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID") || "";
+const GOOGLE_CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
+const GOOGLE_REDIRECT_URI = "https://novel.sbmedia.my.id/";
 
 function corsHeaders(origin: string): Record<string, string> {
   const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : "";
@@ -387,6 +408,92 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   } catch (_e) {
     return null;
   }
+}
+
+/* ---------- Login Google ----------
+   URL authorize + verifikasi id_token Google. id_token TIDAK
+   PERNAH dipercaya mentah-mentah: dicek lewat endpoint
+   tokeninfo Google (aud harus sama dengan GOOGLE_CLIENT_ID,
+   iss harus Google, exp belum lewat, email — bila status
+   verifikasinya dikembalikan — harus terverifikasi). */
+function googleAuthUrl(state: string): string {
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: GOOGLE_REDIRECT_URI,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    access_type: "online",
+    prompt: "select_account",
+  });
+  return "https://accounts.google.com/o/oauth2/v2/auth?" + params.toString();
+}
+
+type GoogleProfile = {
+  sub: string;
+  email: string;
+  name: string;
+  picture: string;
+};
+
+async function verifyGoogleIdToken(
+  idToken: string,
+): Promise<GoogleProfile | null> {
+  let res: Response;
+  try {
+    res = await fetch(
+      "https://oauth2.googleapis.com/tokeninfo?id_token=" +
+        encodeURIComponent(idToken),
+    );
+  } catch (_e) {
+    return null;
+  }
+  if (!res.ok) return null;
+  let info: Record<string, unknown>;
+  try {
+    info = await res.json() as Record<string, unknown>;
+  } catch (_e) {
+    return null;
+  }
+  if (info.aud !== GOOGLE_CLIENT_ID) return null;
+  const iss = String(info.iss || "");
+  if (iss !== "https://accounts.google.com" && iss !== "accounts.google.com") {
+    return null;
+  }
+  const exp = Number(info.exp) || 0;
+  if (exp * 1000 <= Date.now()) return null;
+  // tokeninfo memakai "email_verified"; userinfo memakai
+  // "verified_email". Bila salah satunya ada, wajib "true".
+  const verified = info.email_verified !== undefined
+    ? info.email_verified
+    : info.verified_email;
+  if (verified !== undefined && String(verified) !== "true") return null;
+  const sub = String(info.sub || "");
+  const email = String(info.email || "");
+  if (!sub || !email) return null;
+  return {
+    sub,
+    email,
+    name: String(info.name || ""),
+    picture: String(info.picture || ""),
+  };
+}
+
+/* Username unik dari prefix email: hanya [a-z0-9_], minimal
+   3 karakter, tambah angka sampai belum dipakai. */
+async function uniqueUsernameFromEmail(email: string): Promise<string> {
+  let base = email.split("@")[0].toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "");
+  if (base.length < 3) base = (base + "_user").slice(0, 20);
+  if (base.length < 3) base = "user";
+  for (let i = 0; i < 100; i++) {
+    const candidate = i === 0 ? base : base + i;
+    const rows = await sbJson(
+      "authors?select=id&username=eq." + encodeURIComponent(candidate),
+    ) as Record<string, unknown>[];
+    if (!rows || !rows.length) return candidate;
+  }
+  return base + randomHex(4);
 }
 
 /* ---------- Normalisasi path ----------
@@ -1206,6 +1313,212 @@ async function handler(request: Request): Promise<Response> {
       /* Token sesi server-side: dibuat + disimpan (sebagai
          hash) di tabel sessions; frontend menyimpannya di
          localStorage dan mengirimnya sebagai Bearer token. */
+      const token = await createSession(String(author.id));
+      return json(
+        {
+          username: author.username,
+          display_name: author.display_name,
+          bio: (author.bio as string) || "",
+          avatar_url: (author.avatar_url as string) || "",
+          banner_url: (author.banner_url as string) || "",
+          author_id: author.id,
+          token,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/auth/google/url?state=... ----
+       Kembalikan URL authorize Google. Frontend mengarahkan
+       browser ke URL ini; Google mengembalikan user ke
+       redirect URI dengan ?code=...&state=... . Bila
+       GOOGLE_CLIENT_ID belum di-set, login Google belum
+       aktif (503) — login Nama + Kata Sandi tetap jalan. */
+    if (
+      request.method === "GET" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "google" && parts[3] === "url"
+    ) {
+      if (!GOOGLE_CLIENT_ID) {
+        return json(
+          { error: "Login Google belum diaktifkan." },
+          503,
+          origin,
+        );
+      }
+      const state = url.searchParams.get("state") || "";
+      return json({ url: googleAuthUrl(state) }, 200, origin);
+    }
+
+    /* ---- POST /api/auth/google {code, redirect_uri} ----
+       Tukar authorization code -> token di Google, verifikasi
+       id_token, lalu cari/buat akun dan kembalikan sesi dengan
+       bentuk JSON yang SAMA PERSIS seperti login/register
+       ({username, display_name, bio, avatar_url, banner_url,
+       author_id, token}).
+       - Cari dulu by google_id (sub Google), lalu by email.
+       - Ketemu by email tapi google_id masih kosong: isi
+         google_id-nya (tautkan akun lama ke Google).
+       - Belum ada: buat author baru dari profil Google
+         (username dari prefix email, password_hash/salt null).
+       - Akun lama Nama + Kata Sandi TIDAK berubah. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "google"
+    ) {
+      if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+        return json(
+          { error: "Login Google belum diaktifkan." },
+          503,
+          origin,
+        );
+      }
+      const body = await readJsonBody(request);
+      const code = body ? String(body.code || "") : "";
+      const redirectUri = body ? String(body.redirect_uri || "") : "";
+      if (!code) {
+        return badRequest(origin, "Kode login Google wajib diisi.");
+      }
+      if (redirectUri !== GOOGLE_REDIRECT_URI) {
+        return badRequest(origin, "redirect_uri tidak valid.");
+      }
+      let tokenRes: Response;
+      try {
+        tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            code,
+            client_id: GOOGLE_CLIENT_ID,
+            client_secret: GOOGLE_CLIENT_SECRET,
+            redirect_uri: GOOGLE_REDIRECT_URI,
+            grant_type: "authorization_code",
+          }),
+        });
+      } catch (_e) {
+        return json(
+          { error: "Login Google gagal. Coba lagi." },
+          401,
+          origin,
+        );
+      }
+      if (!tokenRes.ok) {
+        return json(
+          { error: "Login Google gagal. Coba lagi." },
+          401,
+          origin,
+        );
+      }
+      let tokenJson: Record<string, unknown>;
+      try {
+        tokenJson = await tokenRes.json() as Record<string, unknown>;
+      } catch (_e) {
+        return json(
+          { error: "Login Google gagal. Coba lagi." },
+          401,
+          origin,
+        );
+      }
+      const idToken = String(tokenJson.id_token || "");
+      if (!idToken) {
+        return json(
+          { error: "Login Google gagal. Coba lagi." },
+          401,
+          origin,
+        );
+      }
+      const profile = await verifyGoogleIdToken(idToken);
+      if (!profile) {
+        return json(
+          { error: "Login Google gagal. Coba lagi." },
+          401,
+          origin,
+        );
+      }
+      const email = profile.email.toLowerCase();
+      const selectCols =
+        "select=id,username,display_name,bio,avatar_url,banner_url,google_id,email";
+      const byGoogle = await sbJson(
+        "authors?" + selectCols + "&google_id=eq." +
+          encodeURIComponent(profile.sub),
+      ) as NovelRow[];
+      let author = byGoogle && byGoogle[0] ? byGoogle[0] : null;
+      if (!author) {
+        const byEmail = await sbJson(
+          "authors?" + selectCols + "&email=eq." +
+            encodeURIComponent(email),
+        ) as NovelRow[];
+        if (byEmail && byEmail[0]) {
+          author = byEmail[0];
+          if (author.google_id && String(author.google_id) !== profile.sub) {
+            // Email ini sudah tertaut ke akun Google lain.
+            return json(
+              { error: "Login Google gagal. Coba lagi." },
+              401,
+              origin,
+            );
+          }
+          if (!author.google_id) {
+            // Tautkan akun lama ke Google via RPC security definer
+            // (tabel authors tidak punya policy UPDATE untuk anon,
+            // jadi PATCH langsung ditolak RLS). Best-effort: kalau
+            // RPC belum ada, login tetap jalan dan penautan dicoba
+            // lagi di login berikut.
+            try {
+              await sbJson("rpc/link_author_google", {
+                method: "POST",
+                body: JSON.stringify({
+                  p_author_id: author.id,
+                  p_google_id: profile.sub,
+                }),
+              });
+              author.google_id = profile.sub;
+            } catch { /* abaikan: login tetap jalan */ }
+          }
+        }
+      }
+      if (!author) {
+        const username = await uniqueUsernameFromEmail(email);
+        const displayName =
+          (profile.name || email.split("@")[0]).trim().slice(0, 80) ||
+          username;
+        let rows: NovelRow[] | null = null;
+        // Balapan username: bila insert bentrok (username sudah
+        // dipakai), coba sekali lagi dengan username lain.
+        for (let attempt = 0; attempt < 2 && !rows; attempt++) {
+          const tryUsername = attempt === 0
+            ? username
+            : username + randomHex(4);
+          try {
+            rows = await sbJson("authors", {
+              method: "POST",
+              body: JSON.stringify({
+                username: tryUsername,
+                display_name: displayName,
+                password_hash: null,
+                salt: null,
+                google_id: profile.sub,
+                email,
+                avatar_url: profile.picture
+                  ? profile.picture.slice(0, 500)
+                  : null,
+              }),
+            }) as NovelRow[];
+          } catch (e) {
+            if (attempt === 1) throw e;
+          }
+        }
+        author = rows && rows[0] ? rows[0] : null;
+        if (!author || !author.id) {
+          return json(
+            { error: "Login Google gagal. Coba lagi." },
+            500,
+            origin,
+          );
+        }
+      }
       const token = await createSession(String(author.id));
       return json(
         {

@@ -28,7 +28,8 @@ Website novel di **https://novel.sbmedia.my.id/** — gratis, tanpa koin.
   jenis bab dari sistem.
 - Genre bebas 1–10 per novel, boleh menulis genre sendiri.
 - Semua naskah yang dikirim langsung tayang (status `approved`).
-- Login hanya Nama + Kata Sandi, tanpa email.
+- Login dua cara: **Google** (tanpa kata sandi — akun tidak hilang kalau lupa kata sandi; login pertama otomatis membuat akun dari profil Google) atau **Nama + Kata Sandi** (cara lama, tetap jalan).
+- Login Google butuh migrasi `supabase-migration-2026-11-30-google-auth.sql` (kolom `google_id`/`email` unik di `authors`, `password_hash`/`salt` boleh NULL) dan secrets Edge Function `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (OAuth client Web di Google Cloud Console, redirect URI yang didaftarkan: `https://novel.sbmedia.my.id/`). Tanpa kedua secret itu, tombol Google menjawab "Login Google belum diaktifkan" dan login Nama + Kata Sandi tetap jalan.
 - Sampul novel diunggah penulis (JPG/PNG/WebP, maks 2 MB) ke Supabase
   Storage bucket `covers`. Tidak ada sampul bawaan di website.
 - Tidak ada koin, pembayaran, atau royalti di website ini.
@@ -40,6 +41,13 @@ Dari folder proyek ini (bukan dari dalam `supabase/functions/api/`):
 
 ```bash
 npx -y supabase functions deploy api --project-ref <ref> --no-verify-jwt --yes
+```
+
+Secrets login Google (sekali saja, sebelum deploy bila mau langsung aktif):
+
+```bash
+supabase secrets set GOOGLE_CLIENT_ID=<client-id> --project-ref <ref>
+supabase secrets set GOOGLE_CLIENT_SECRET=<client-secret> --project-ref <ref>
 ```
 
 Token akses Supabase dibuat lewat Dashboard (Account → Access Tokens),
