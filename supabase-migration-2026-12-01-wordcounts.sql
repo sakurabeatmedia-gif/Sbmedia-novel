@@ -20,8 +20,8 @@ CREATE OR REPLACE FUNCTION public.chapter_word_counts(p_novel_id uuid)
 RETURNS TABLE(chapter_id uuid, word_count bigint)
 LANGUAGE sql STABLE AS $$
   SELECT c.id,
-    CASE WHEN btrim(coalesce(c.content, '')) = '' THEN 0
-         ELSE array_length(regexp_split_to_array(btrim(c.content), '\s+'), 1)
+    CASE WHEN btrim(coalesce(c.content, ''), E' \t\n\r') = '' THEN 0
+         ELSE array_length(regexp_split_to_array(btrim(coalesce(c.content, ''), E' \t\n\r'), '\s+'), 1)
     END
   FROM public.chapters c
   WHERE c.novel_id = p_novel_id;
