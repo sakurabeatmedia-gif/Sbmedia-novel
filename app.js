@@ -241,42 +241,60 @@ function loadTickerEvents(){
   _tickerEventsLoading=true;
   fetch(API_BASE+"/events").then(r=>{if(!r.ok)throw new Error('events '+r.status);return r.json()}).then(list=>{_tickerEvents=Array.isArray(list)?list:[];renderTicker()}).catch(()=>{_tickerEvents=[];renderTicker()}).finally(()=>{_tickerEventsLoading=false});
 }
-/* ============================================================================
-   HAPUS SEBELUM PUBLIKASI / SEBELUM IKLAN — DEMO SAJA, BUKAN PENERIMA ASLI
-   Array di bawah ini HANYA contoh untuk uji tampilan ticker. Nama-nama ini
-   FIKTIF dan TIDAK PERNAH menerima kontrak royalti atau hadiah apa pun.
-   Setiap entri wajib menampilkan label "(Contoh)" di teksnya sendiri dan
-   memakai gaya .ticker-demo supaya terlihat jelas berbeda dari isi asli.
-   Untuk menghapus: hapus seluruh array TICKER_DEMO ini saja — ticker
-   tetap jalan dengan info program + pengumuman + penulis terpopuler
-   dari data nyata.
-   ========================================================================== */
-const TICKER_DEMO=[
-  'Budi Santoso menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)',
-  'Sari Wijaya menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)',
-  'Andi Pratama menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)'
-];
+/* Aturan isi ticker: hanya info jujur — pengumuman dari data event live,
+   rencana sistem royalti (akan datang), jumlah novel dari data live, dan
+   penulis terpopuler dari data baca nyata. DILARANG: nama penerima,
+   jumlah hadiah karangan, tanggal karangan, klaim siapa pun sudah
+   menang/dikontrak/dibayar. Semua variasi kalimat ditampilkan bergiliran
+   di track supaya pembaca tidak bosan melihat kalimat yang itu-itu saja. */
 function renderTicker(){
   let track=document.getElementById('tickerTrack');if(!track)return;
   loadTickerEvents();
-  let info=[
-    'Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.',
-    'Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.',
-    'Tulis rutin dan raih pembaca — penulis terpopuler tampil di ticker ini.'
-  ];
-  /* Pengumuman awal — dari data event live bila ada, kalau tidak kalimat generik jujur. */
-  let ev=null;
-  if(_tickerEvents&&_tickerEvents.length){ev=_tickerEvents.find(e=>e.is_active===true)||_tickerEvents[0]}
-  let evDate=ev?(['deadline','end_date','date','start_date'].map(k=>ev[k]).find(v=>v)||null):null;
-  if(ev&&ev.title){info.push('Event: '+ev.title+' — cek halaman Event untuk cara ikut.'+(evDate?' Berakhir '+evDate+'.':''))}
-  else{info.push('Event perdana sedang berjalan — cek halaman Event untuk cara ikut.')}
-  info.push('Pemenang event akan diumumkan di sini.'+(evDate?' Pengumuman setelah event berakhir '+evDate+'.':''));
+  /* --- (a) Pengumuman event baru: dari data live bila ada, kalau tidak kalimat generik --- */
+  let evs=(_tickerEvents&&_tickerEvents.length)?_tickerEvents.filter(e=>e.is_active!==false):[];
+  let ev=evs[0]||null, ev2=evs[1]||null;
+  /* Periode diambil dari teks body event live (mis. "Periode 1-31 Desember") — bukan karangan. */
+  function evPeriode(e){if(!e||!e.body)return '';let m=String(e.body).match(/Periode\s*:?\s*[^.\n]{1,60}/i);return m?m[0].replace(/\s+$/,''):''}
+  let info=[];
+  if(ev&&ev.title){
+    let per=evPeriode(ev);
+    info.push('Event baru dibuka: '+ev.title+' — cek halaman Event untuk cara ikutnya.');
+    info.push('Ikut '+ev.title+' yuk! Terbitkan novelmu dan raih hadiahnya. Syarat lengkap di halaman Event.');
+    info.push(ev.title+' sedang berjalan'+(per?' — '+per:'')+'. Jangan sampai ketinggalan, terbitkan novelmu sekarang.');
+    if(ev2&&ev2.title)info.push('Ada juga '+ev2.title+' — semua event bisa kamu ikuti dari halaman Event.');
+  } else {
+    info.push('Event menulis baru segera dibuka — pantau terus halaman Event.');
+    info.push('Event baru lagi disiapkan. Sambil menunggu, terbitkan novelmu dulu!');
+    info.push('Ada event baru sebentar lagi — siapkan ceritamu dari sekarang.');
+  }
+  /* --- (b) Pengumuman pergantian event lama jadi sistem royalti --- */
+  info.push('Kabar baik! Event berhadiah akan berubah menjadi sistem royalti — penulis terpilih dikontrak SB_Media dan dibayar dari pembaca.');
+  info.push('Mulai nanti bukan cuma hadiah sekali menang: penulis terpilih dapat kontrak royalti dan penghasilan berkelanjutan.');
+  info.push('Event lama segera berganti jadi pembagian royalti — tulis yang serius, kontrak hanya untuk penulis terpilih.');
+  info.push('Sistem baru segera hadir: royalti untuk penulis terpilih. Tidak semua novel dikunci koin — yang bagus tetap bisa dibaca gratis.');
+  /* --- (c) Info program royalti --- */
+  info.push('Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.');
+  info.push('Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.');
+  info.push('Tulis rutin dan raih pembaca — penulis terpopuler tampil di ticker ini.');
+  info.push('Royalti bukan untuk semua orang — hanya penulis terpilih yang dikontrak. Buktikan lewat tulisanmu.');
+  /* --- (c) Pemenang event diumumkan di sini (janji, bukan klaim) --- */
+  info.push('Pemenang event akan diumumkan di sini — pantau terus ticker ini.');
+  /* --- (c) Gratis tanpa koin (angka dari data live) --- */
   let total=novelsTotal||(novelsLoaded?allNovels().length:0);
-  info.push(total>0?('Gratis tanpa koin — '+total.toLocaleString('id-ID')+' novel bisa dibaca gratis.'):'Ratusan novel gratis tanpa koin.');
+  if(total>0){
+    let n=total.toLocaleString('id-ID');
+    info.push('Gratis tanpa koin — '+n+' novel bisa dibaca gratis.');
+    info.push('Baca sepuasnya tanpa koin: '+n+' novel gratis menantimu.');
+  } else {
+    info.push('Ratusan novel gratis tanpa koin.');
+    info.push('Baca sepuasnya tanpa koin — semua novel di sini gratis dibaca.');
+  }
+  info.push('Tanpa koin, tanpa ribet — semua novel di sini gratis dibaca.');
+  /* --- (c) Ajakan menulis --- */
   info.push('Punya cerita? Terbitkan novel pertamamu gratis.');
+  info.push('Ceritamu layak dibaca orang — terbitkan gratis di Nara Novel.');
+  info.push('Jangan simpan ceritamu sendiri — tulis dan terbitkan sekarang, gratis.');
   let items=info.map(t=>'<span class="ticker-item"><b>✦</b> '+escHtml(t)+'</span>');
-  /* Entri DEMO — lihat peringatan HAPUS SEBELUM PUBLIKASI di atas. */
-  TICKER_DEMO.forEach(t=>{items.push('<span class="ticker-item ticker-demo"><span class="demo-badge">CONTOH</span> ★ '+escHtml(t)+'</span>')});
   if(novelsLoaded&&allNovels().length){
     let by={};
     allNovels().forEach(n=>{let k=n.author_id||('n:'+n.author);if(!by[k])by[k]={name:n.author,username:n.author_username||null,views:0};by[k].views+=(+n.views||0)});
