@@ -231,8 +231,11 @@ function cardHTML(n){let g=(n.genres||[]).slice(0,2).map(x=>'<span class="tag">'
 /* ===== Ticker beranda =====
    Isi ticker HARUS jujur: info program royalti (akan datang, belum ada
    penerima), pengumuman dari data event live, jumlah novel dari data
-   live, dan penulis terpopuler dari data baca nyata. JANGAN menambahkan
-   nama penerima royalti/hadiah, jumlah hadiah, atau tanggal karangan. */
+   live, dan penulis terpopuler dari data baca nyata. Syarat pengajuan
+   kontrak royalti (dari pemilik): novel dibaca 1.000+ kali di beberapa
+   novel penulis — syarat pengajuan, bukan jaminan diterima. JANGAN
+   menambahkan nama penerima royalti/hadiah, jumlah hadiah, atau
+   tanggal karangan. */
 let _tickerHTML='';
 let _tickerEvents=null; /* null = belum dimuat, [] = tidak ada event live */
 let _tickerEventsLoading=false;
@@ -272,6 +275,16 @@ function renderTicker(){
   info.push('Mulai nanti bukan cuma hadiah sekali menang: penulis terpilih dapat kontrak royalti dan penghasilan berkelanjutan.');
   info.push('Event lama segera berganti jadi pembagian royalti — tulis yang serius, kontrak hanya untuk penulis terpilih.');
   info.push('Sistem baru segera hadir: royalti untuk penulis terpilih. Tidak semua novel dikunci koin — yang bagus tetap bisa dibaca gratis.');
+  /* --- (b2) Syarat pengajuan kontrak royalti (dari pemilik, 2026-12-01):
+         novel harus sudah dibaca 1.000+ kali — bukan cuma 1 bab atau satu
+         novel, tapi di BEBERAPA novel milik penulis itu. Ini syarat
+         PENGAJUAN, bukan jaminan diterima — kontrak tetap hanya untuk
+         penulis terpilih. Angka 1.000 adalah syarat dari pemilik, bukan
+         dari data live. --- */
+  info.push('Syarat ajukan kontrak royalti: novelmu sudah dibaca 1.000+ kali — bukan cuma satu bab, tapi di beberapa novelmu.');
+  info.push('Tembus 1.000 pembaca di beberapa novelmu? Saatnya ajukan kontrak royalti.');
+  info.push('Satu novel ramai belum cukup — kontrak royalti untuk penulis yang beberapa novelnya sudah dibaca 1.000+ kali.');
+  info.push('Kejar 1.000+ pembaca di beberapa novelmu, lalu ajukan kontrak royalti — pengajuan bukan jaminan, kontrak hanya untuk penulis terpilih.');
   /* --- (c) Info program royalti --- */
   info.push('Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.');
   info.push('Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.');
