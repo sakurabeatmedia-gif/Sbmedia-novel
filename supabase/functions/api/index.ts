@@ -2836,6 +2836,91 @@ async function handler(request: Request): Promise<Response> {
       const email = profile.email.toLowerCase();
       const selectCols =
         "select=id,username,display_name,bio,avatar_url,banner_url,google_id,email";
+      // PENAUTAN ("Hubungkan Google"): bila pemanggil SUDAH login
+      // (header Authorization membawa sesi aktif), tautkan identitas
+      // Google ini ke akun yang sedang login — JANGAN membuat akun
+      // baru atau berpindah akun diam-diam. Bug lama: penautan hanya
+      // terjadi bila email Google cocok dengan email akun; akun Nama
+      // + Kata Sandi yang email-nya kosong/beda tidak pernah
+      // tertaut (malah dibuatkan akun Google baru dan sesinya
+      // diganti), lalu setelah masuk lagi ke akun lama tombol
+      // "Hubungkan Google" tetap muncul.
+      const currentSession = await requireAuth(request).catch(() => null);
+      if (currentSession) {
+        const meRows = await sbServiceJson(
+          "authors?" + selectCols + "&id=eq." +
+            encodeURIComponent(currentSession.author_id),
+        ) as NovelRow[];
+        const me = meRows && meRows[0] ? meRows[0] : null;
+        if (!me) return unauthorized(origin);
+        if (me.google_id && String(me.google_id) !== profile.sub) {
+          return json(
+            { error: "Akun ini sudah tertaut ke akun Google lain." },
+            409,
+            origin,
+          );
+        }
+        const subOwner = await sbJson(
+          "authors?select=id&google_id=eq." +
+            encodeURIComponent(profile.sub),
+        ) as NovelRow[];
+        if (
+          subOwner && subOwner[0] &&
+          String(subOwner[0].id) !== String(me.id)
+        ) {
+          return json(
+            { error: "Akun Google ini sudah tertaut ke akun lain." },
+            409,
+            origin,
+          );
+        }
+        if (!me.google_id) {
+          const viaNew = await tryRpc("link_author_google", {
+            p_token_hash: currentSession.token_hash,
+            p_google_id: profile.sub,
+          });
+          if (viaNew === null) {
+            // Fallback: update langsung via service-role.
+            await sbServiceJson(
+              "authors?id=eq." + encodeURIComponent(String(me.id)),
+              {
+                method: "PATCH",
+                body: JSON.stringify({ google_id: profile.sub }),
+              },
+            );
+          }
+          // Isi email dari Google bila email akun masih kosong
+          // (aturan isi-sekali; dipakai pemulihan akun).
+          if (!me.email) {
+            try {
+              await sbServiceJson(
+                "authors?id=eq." + encodeURIComponent(String(me.id)),
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({ email }),
+                },
+              );
+            } catch { /* abaikan */ }
+          }
+        }
+        // Sesi baru untuk author yang SAMA — akun tidak berpindah.
+        const myToken = await createSession(String(me.id));
+        return json(
+          {
+            username: me.username,
+            display_name: me.display_name,
+            bio: (me.bio as string) || "",
+            avatar_url: (me.avatar_url as string) || "",
+            banner_url: (me.banner_url as string) || "",
+            author_id: me.id,
+            email: (me.email as string) || email,
+            has_google: true,
+            token: myToken,
+          },
+          200,
+          origin,
+        );
+      }
       // Sesi dibuat di sini bila perlu menautkan akun lama: RPC
       // link_author_google (baru) menyelesaikan author_id dari
       // token sesi, bukan dari kiriman klien.
