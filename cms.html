@@ -269,6 +269,7 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 
 async function api(path,options){
   let o=options||{};o.headers=Object.assign({},o.headers||{});
+  if(cmsSession&&cmsSession.token)o.headers["Authorization"]="Bearer "+cmsSession.token;
   if(o.body&&typeof o.body==="string"&&!o.headers["Content-Type"])o.headers["Content-Type"]="application/json";
   let r=await fetch(API_BASE+path,o);let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error((j&&j.error)||("Gagal memuat data ("+r.status+")"));
@@ -276,7 +277,8 @@ async function api(path,options){
 }
 async function apiUpload(file){
   let fd=new FormData();fd.append("file",file);
-  let r=await fetch(API_BASE+"/upload-cover",{method:"POST",body:fd});
+  let h={};if(cmsSession&&cmsSession.token)h["Authorization"]="Bearer "+cmsSession.token;
+  let r=await fetch(API_BASE+"/upload-cover",{method:"POST",headers:h,body:fd});
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||!j||!j.url)throw new Error((j&&j.error)||"Gagal mengunggah gambar.");
   return j.url;
@@ -310,15 +312,16 @@ async function cmsLogin(){
   let btn=document.getElementById('cmsLoginBtn');btn.textContent="⏳ Memeriksa...";btn.disabled=true;
   try{
     let r=await api("/auth/login",{method:"POST",body:JSON.stringify({username:slugUsername(nama),password:pass})});
+    // Simpan token DULU (api() memakainya untuk /admin/check).
+    saveSession({author_id:r.author_id,username:r.username,display_name:r.display_name,token:r.token});
     let chk=await api("/admin/check?author_id="+encodeURIComponent(r.author_id));
-    if(!chk.is_admin){err.textContent="Akun ini bukan admin CMS.";return}
-    saveSession({author_id:r.author_id,username:r.username,display_name:r.display_name});
+    if(!chk.is_admin){saveSession(null);err.textContent="Akun ini bukan admin CMS.";return}
     showApp();toast("Berhasil masuk sebagai "+r.display_name);
     loadDashboard();loadNovels();loadAuthors();loadBanners();loadEvents();
-  }catch(e){err.textContent=e.message||"Nama / Kata Sandi salah."}
+  }catch(e){saveSession(null);err.textContent=e.message||"Nama / Kata Sandi salah."}
   finally{btn.textContent="Masuk CMS";btn.disabled=false}
 }
-function cmsLogout(){saveSession(null);showLogin();document.getElementById('cmsPass').value=""}
+async function cmsLogout(){try{await api("/auth/logout",{method:"POST"})}catch(e){}saveSession(null);showLogin();document.getElementById('cmsPass').value=""}
 
 function showTab(tab){
   document.querySelectorAll('#cmsTabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -330,7 +333,7 @@ async function loadDashboard(){
   try{
     let novels=await api("/novels");
     let authors=await api("/admin/authors"+adminQuery());
-    let bab=novels.reduce((n,x)=>n+((x.chapters||[]).length),0);
+    let bab=novels.reduce((n,x)=>n+((x.chapter_count||0)),0);
     let baca=novels.reduce((n,x)=>n+(x.reads||0),0);
     document.getElementById('stNovel').textContent=novels.length;
     document.getElementById('stBab').textContent=bab;

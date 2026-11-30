@@ -16,7 +16,7 @@ try {
   importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
 } catch (e) { /* Monetag gagal dimuat (mis. offline): PWA tetap jalan */ }
 
-const CACHE = 'nara-novel-v3';
+const CACHE = 'nara-novel-v4';
 const SHELL = [
   '/',
  '/style.css',
@@ -25,7 +25,9 @@ const SHELL = [
  '/icon-192.png',
  '/icon-512.png',
  '/icon-maskable-512.png',
- '/apple-touch-icon.png'
+ '/apple-touch-icon.png',
+ '/syarat.html',
+ '/privasi.html'
 ];
 
 self.addEventListener('install', function (event) {
