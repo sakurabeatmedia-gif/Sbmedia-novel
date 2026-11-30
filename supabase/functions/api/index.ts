@@ -3365,6 +3365,15 @@ async function handler(request: Request): Promise<Response> {
       return json(rows || [], 200, origin);
     }
 
+    /* Misi harian AKTIF (keputusan user 2026-12-01 03:57 WIB):
+       hanya checkin + read. Misi like & komentar DIHAPUS untuk
+       mengurangi subsidi koin gratis. RPC di DB (migrasi coins)
+       masih berisi definisi lama — Edge yang menyaring: status
+       difilter ke misi aktif, klaim di luar daftar ditolak di
+       sini sebelum memanggil RPC. Fitur Like & komentar novel
+       sendiri TETAP ADA; yang dihapus hanya hadiah koin misinya. */
+    const ACTIVE_MISSIONS = ["checkin", "read"];
+
     /* ---- GET /api/missions ---- */
     if (
       request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
@@ -3378,7 +3387,11 @@ async function handler(request: Request): Promise<Response> {
       if (rows === null) {
         return json({ error: COINS_503 }, 503, origin);
       }
-      return json(rows || [], 200, origin);
+      // Hanya misi aktif yang dikembalikan (like/komentar sudah dihapus).
+      const active = (rows || []).filter((r) =>
+        ACTIVE_MISSIONS.includes(String(r.mission_key))
+      );
+      return json(active, 200, origin);
     }
 
     /* ---- POST /api/missions/claim ---- */
@@ -3392,11 +3405,15 @@ async function handler(request: Request): Promise<Response> {
       if (!body || !body.mission_key) {
         return badRequest(origin, "mission_key wajib diisi.");
       }
+      const missionKey = String(body.mission_key);
+      if (!ACTIVE_MISSIONS.includes(missionKey)) {
+        return badRequest(origin, "Misi ini sudah tidak tersedia.");
+      }
       const res = await sbFetch("rpc/claim_mission", {
         method: "POST",
         body: JSON.stringify({
           p_token_hash: session.token_hash,
-          p_mission_key: String(body.mission_key),
+          p_mission_key: missionKey,
         }),
       });
       const text = await res.text();
