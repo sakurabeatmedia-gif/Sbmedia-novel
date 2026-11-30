@@ -228,15 +228,55 @@ function cardHTML(n){let g=(n.genres||[]).slice(0,2).map(x=>'<span class="tag">'
        API /api/novels yang sudah dimuat; tanpa endpoint baru). Peringkat
        memakai total dibaca — sama seperti "Trending Minggu Ini".
    Bila API gagal / belum termuat, hanya bagian (a) yang tampil. */
+/* ===== Ticker beranda =====
+   Isi ticker HARUS jujur: info program royalti (akan datang, belum ada
+   penerima), pengumuman dari data event live, jumlah novel dari data
+   live, dan penulis terpopuler dari data baca nyata. JANGAN menambahkan
+   nama penerima royalti/hadiah, jumlah hadiah, atau tanggal karangan. */
 let _tickerHTML='';
+let _tickerEvents=null; /* null = belum dimuat, [] = tidak ada event live */
+let _tickerEventsLoading=false;
+function loadTickerEvents(){
+  if(_tickerEvents!==null||_tickerEventsLoading)return;
+  _tickerEventsLoading=true;
+  fetch(API_BASE+"/events").then(r=>{if(!r.ok)throw new Error('events '+r.status);return r.json()}).then(list=>{_tickerEvents=Array.isArray(list)?list:[];renderTicker()}).catch(()=>{_tickerEvents=[];renderTicker()}).finally(()=>{_tickerEventsLoading=false});
+}
+/* ============================================================================
+   HAPUS SEBELUM PUBLIKASI / SEBELUM IKLAN — DEMO SAJA, BUKAN PENERIMA ASLI
+   Array di bawah ini HANYA contoh untuk uji tampilan ticker. Nama-nama ini
+   FIKTIF dan TIDAK PERNAH menerima kontrak royalti atau hadiah apa pun.
+   Setiap entri wajib menampilkan label "(Contoh)" di teksnya sendiri dan
+   memakai gaya .ticker-demo supaya terlihat jelas berbeda dari isi asli.
+   Untuk menghapus: hapus seluruh array TICKER_DEMO ini saja — ticker
+   tetap jalan dengan info program + pengumuman + penulis terpopuler
+   dari data nyata.
+   ========================================================================== */
+const TICKER_DEMO=[
+  'Budi Santoso menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)',
+  'Sari Wijaya menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)',
+  'Andi Pratama menerima kontrak royalti (contoh uji tampilan, bukan penerima asli)'
+];
 function renderTicker(){
   let track=document.getElementById('tickerTrack');if(!track)return;
+  loadTickerEvents();
   let info=[
     'Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.',
     'Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.',
     'Tulis rutin dan raih pembaca — penulis terpopuler tampil di ticker ini.'
   ];
+  /* Pengumuman awal — dari data event live bila ada, kalau tidak kalimat generik jujur. */
+  let ev=null;
+  if(_tickerEvents&&_tickerEvents.length){ev=_tickerEvents.find(e=>e.is_active===true)||_tickerEvents[0]}
+  let evDate=ev?(['deadline','end_date','date','start_date'].map(k=>ev[k]).find(v=>v)||null):null;
+  if(ev&&ev.title){info.push('Event: '+ev.title+' — cek halaman Event untuk cara ikut.'+(evDate?' Berakhir '+evDate+'.':''))}
+  else{info.push('Event perdana sedang berjalan — cek halaman Event untuk cara ikut.')}
+  info.push('Pemenang event akan diumumkan di sini.'+(evDate?' Pengumuman setelah event berakhir '+evDate+'.':''));
+  let total=novelsTotal||(novelsLoaded?allNovels().length:0);
+  info.push(total>0?('Gratis tanpa koin — '+total.toLocaleString('id-ID')+' novel bisa dibaca gratis.'):'Ratusan novel gratis tanpa koin.');
+  info.push('Punya cerita? Terbitkan novel pertamamu gratis.');
   let items=info.map(t=>'<span class="ticker-item"><b>✦</b> '+escHtml(t)+'</span>');
+  /* Entri DEMO — lihat peringatan HAPUS SEBELUM PUBLIKASI di atas. */
+  TICKER_DEMO.forEach(t=>{items.push('<span class="ticker-item ticker-demo"><span class="demo-badge">CONTOH</span> ★ '+escHtml(t)+'</span>')});
   if(novelsLoaded&&allNovels().length){
     let by={};
     allNovels().forEach(n=>{let k=n.author_id||('n:'+n.author);if(!by[k])by[k]={name:n.author,username:n.author_username||null,views:0};by[k].views+=(+n.views||0)});

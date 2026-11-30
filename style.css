@@ -33,6 +33,8 @@ main{max-width:1360px;margin:auto;padding:16px 18px 60px}
 .ticker-item a{color:var(--purple);font-weight:800}
 .ticker-item a:hover{text-decoration:underline}
 .ticker-sep{color:var(--muted);font-size:13px}
+.ticker-demo{background:rgba(217,154,0,.16);border:1px dashed #d99a00;border-radius:999px;margin:4px 2px}
+.demo-badge{background:#d99a00;color:#241a00;font-weight:900;font-size:11px;padding:2px 8px;border-radius:99px;letter-spacing:.5px;white-space:nowrap}
 @keyframes ticker-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.ticker-track{animation:none}}
 @media(max-width:480px){.ticker-label{padding:0 10px;font-size:11px}.ticker-item{font-size:12px;padding:8px 12px}}
