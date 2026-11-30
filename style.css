@@ -52,7 +52,7 @@ main{max-width:1360px;margin:auto;padding:16px 18px 60px}
 #readerContent{width:100%;flex:1;overflow:auto;padding:0;box-sizing:border-box}
 .reader-col{max-width:720px;margin:0 auto;padding:36px 24px 56px;box-sizing:border-box}
 .reader-col h2{font-size:28px;line-height:1.3;margin:12px 0 8px}
-#readerNav{width:100%;padding:16px 24px 24px;box-sizing:border-box;border-top:1px solid var(--line);background:var(--bg);justify-content:center}
+#readerNav{width:100%;padding:16px 24px 24px;box-sizing:border-box;border-top:1px solid var(--reader-line);background:var(--reader-bg);justify-content:center}
 @media(max-width:720px){.reader-col{padding:28px 20px 48px}.reader-col h2{font-size:24px}#readerNav{padding:14px 20px 20px}}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 18px;border-radius:999px;z-index:200;display:none;font-weight:700}.toast.show{display:block}
 footer{border-top:1px solid var(--line);padding:28px 18px;background:#fff}body.dark footer{background:#17121f}.foot{max-width:1360px;margin:auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:20px}@media(max-width:720px){.foot{grid-template-columns:1fr}}.hidden{display:none!important}
@@ -102,7 +102,14 @@ body.dark .event-meta span{background:#3a2a4d;color:#e9d5ff}
 #readerModal.reader-dark .modal-box{--reader-bg:#17121f;--reader-text:#efe9f7;--reader-muted:#b8a8cc;--reader-line:#3a2a4d}
 #readerModal.reader-sans .modal-box{--rf-font:Inter,system-ui,Arial,sans-serif}
 .reader-topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--reader-line);background:var(--reader-bg);flex-wrap:wrap;flex-shrink:0}
-.reader-topbar .btn-ghost{background:transparent;color:var(--reader-text);border-color:var(--reader-line)}
+/* Tombol ghost di reader SELALU pakai warna tema reader (bukan tema situs):
+   body.dark .btn-ghost (0,2,1) dulu mengalahkan .reader-topbar .btn-ghost
+   (0,2,0) sehingga di mode malam situs tombol jadi ungu gelap #2e2142
+   dengan teks gelap var(--reader-text) = nyaris tak terbaca. Selektor
+   #readerModal .btn-ghost (1,1,0) menang atas keduanya, dan mencakup
+   topbar + bar bawah + nav bab di dalam konten. */
+#readerModal .btn-ghost{background:transparent;color:var(--reader-text);border-color:var(--reader-line)}
+#readerModal .btn-ghost:disabled{opacity:.45}
 .reader-progress{flex:1;min-width:100px;height:6px;background:var(--reader-line);border-radius:99px;overflow:hidden}
 .reader-progress-fill{height:100%;background:var(--purple);width:0%;transition:width .3s ease}
 .reader-progress-label{font-size:13px;color:var(--reader-muted);white-space:nowrap}
@@ -131,7 +138,7 @@ body.dark .event-meta span{background:#3a2a4d;color:#e9d5ff}
 .reader-chapter-nav:last-child{margin:26px 0 0}
 .reader-chapter-nav span{font-size:13px;color:var(--reader-muted)}
 #readerNav{justify-content:center}
-#readerNav .btn-ghost{background:transparent;color:var(--reader-text);border-color:var(--reader-line)}
+.reader-col .badge{color:#fff}
 @media(min-width:1024px){
   #readerModal .modal-box{--rf-size:19.5px}
   #readerModal.toc-collapsed .reader-toc{display:none}

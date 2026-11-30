@@ -192,7 +192,7 @@ window.addEventListener('popstate',function(){renderRoute(routePath());});
 
 document.querySelectorAll('#mainNav button').forEach(b=>b.onclick=()=>go(b.dataset.page));
 function openModal(id){document.getElementById(id).classList.add('open')}function closeModal(id){document.getElementById(id).classList.remove('open');if(!document.querySelector('.modal.open'))document.body.style.overflow=''}
-function toggleTheme(){document.body.classList.toggle('dark');localStorage.setItem('nara_theme',document.body.classList.contains('dark')?'dark':'light');updateThemeIcon()}if(localStorage.getItem('nara_theme')==='dark')document.body.classList.add('dark');updateThemeIcon();
+function toggleTheme(){document.body.classList.toggle('dark');localStorage.setItem('nara_theme',document.body.classList.contains('dark')?'dark':'light');updateThemeIcon();applyReaderSettings()}if(localStorage.getItem('nara_theme')==='dark')document.body.classList.add('dark');updateThemeIcon();
 function doSearch(){let g=document.getElementById('globalSearch');let f=document.getElementById('filterSearch');if(f)f.value=g?g.value:'';go('jelajahi');renderAll();if(f)f.focus();}
 document.getElementById('globalSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSearch()}});
 function titleCaseGenre(g){return String(g||'').split(/\s+/).map(w=>w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w).join(' ')}
@@ -214,7 +214,12 @@ async function openDetail(id){let n=allNovels().find(x=>x.id===id);if(!n)return;
    Desktop (≥1024px): font dasar 19.5px, kolom 780px, sidebar Daftar Isi.
    HP: font dasar 17.5px, lebar penuh, Daftar Isi jadi drawer.
    Ukuran font yang dipilih user (null = ikut lebar layar) menang
-   atas ukuran dasar. */
+   atas ukuran dasar.
+   TEMA: 'putih' berarti IKUT TEMA SITUS — terang saat situs terang,
+   gelap saat situs mode malam (body.dark) — kecuali user sudah pernah
+   memilih tema reader sendiri lewat panel (themeExplicit), yang selalu
+   menang. Dulu reader selalu putih walau situs mode malam, karena
+   tema reader dan tema situs dua saklar yang tidak terhubung. */
 let readerSettings={size:null,font:'serif',lh:'normal',theme:'putih',width:'normal'};
 try{let rs=JSON.parse(localStorage.getItem('nara_reader_settings')||'null');if(rs)readerSettings=Object.assign(readerSettings,rs)}catch(e){}
 function saveReaderSettings(){try{localStorage.setItem('nara_reader_settings',JSON.stringify(readerSettings))}catch(e){}}
@@ -230,19 +235,23 @@ function applyReaderSettings(){
   // Kelas tema/font dipasang di #readerModal (bukan .modal-box) karena
   // selector CSS-nya #readerModal.reader-sepia .modal-box dst. Dulu
   // dipasang di box sehingga tema Sepia/Gelap & font Sans TIDAK PERNAH jalan.
-  m.classList.toggle('reader-sepia',readerSettings.theme==='sepia');
-  m.classList.toggle('reader-dark',readerSettings.theme==='gelap');
+  // Tema efektif: 'putih' (default / belum pernah dipilih) mengikuti mode
+  // malam situs — situs gelap => reader gelap. Pilihan eksplisit menang.
+  let effTheme=readerSettings.theme;
+  if(readerSettings.theme==='putih'&&!readerSettings.themeExplicit&&document.body.classList.contains('dark'))effTheme='gelap';
+  m.classList.toggle('reader-sepia',effTheme==='sepia');
+  m.classList.toggle('reader-dark',effTheme==='gelap');
   m.classList.toggle('reader-sans',readerSettings.font==='sans');
   let fl=document.getElementById('readerFontLabel');if(fl)fl.textContent=Math.round(size);
   setOn('setFontSerif',readerSettings.font==='serif');setOn('setFontSans',readerSettings.font==='sans');
   setOn('setLhRapat',readerSettings.lh==='rapat');setOn('setLhNormal',readerSettings.lh==='normal');setOn('setLhLega',readerSettings.lh==='lega');
-  setOn('setThemePutih',readerSettings.theme==='putih');setOn('setThemeSepia',readerSettings.theme==='sepia');setOn('setThemeGelap',readerSettings.theme==='gelap');
+  setOn('setThemePutih',effTheme==='putih');setOn('setThemeSepia',effTheme==='sepia');setOn('setThemeGelap',effTheme==='gelap');
   setOn('setWidthNormal',readerSettings.width==='normal');setOn('setWidthLebar',readerSettings.width==='lebar');
 }
 function readerFontSize(d){let cur=readerSettings.size||readerBaseSize();readerSettings.size=Math.max(14,Math.min(26,cur+d));saveReaderSettings();applyReaderSettings()}
 function setReaderFont(f){readerSettings.font=f;saveReaderSettings();applyReaderSettings()}
 function setReaderLineHeight(v){readerSettings.lh=v;saveReaderSettings();applyReaderSettings()}
-function setReaderTheme(t){readerSettings.theme=t;saveReaderSettings();applyReaderSettings()}
+function setReaderTheme(t){readerSettings.theme=t;readerSettings.themeExplicit=true;saveReaderSettings();applyReaderSettings()}
 function setReaderWidth(w){readerSettings.width=w;saveReaderSettings();applyReaderSettings()}
 function toggleReaderSettings(){document.getElementById('readerSettings').classList.toggle('open')}
 function toggleReaderToc(force){
