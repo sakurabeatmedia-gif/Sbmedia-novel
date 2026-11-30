@@ -1323,7 +1323,7 @@ async function handler(request: Request): Promise<Response> {
         url.searchParams.has("author_id");
       if (!paged) {
         let legacy = await sbAllRows(
-          "novels?select=*&status=eq.approved&order=created_at.desc",
+          "novels?select=*&status=eq.approved&order=created_at.desc,id.desc",
         ) as NovelRow[];
         attachUsernames(legacy, await authorUsernameMap());
         legacy = legacy.filter((n) => {
@@ -1359,13 +1359,13 @@ async function handler(request: Request): Promise<Response> {
         listSession = await requireAuth(request);
         if (!listSession) return unauthorized(origin);
       }
-      let base = "novels?select=*&order=created_at.desc";
+      let base = "novels?select=*&order=created_at.desc,id.desc";
       if (mine && listSession) {
         base = "novels?select=*&author_id=eq." +
           encodeURIComponent(listSession.author_id) +
-          "&order=created_at.desc";
+          "&order=created_at.desc,id.desc";
       } else {
-        base = "novels?select=*&status=eq.approved&order=created_at.desc";
+        base = "novels?select=*&status=eq.approved&order=created_at.desc,id.desc";
         if (authorFilter) {
           base += "&author_id=eq." + encodeURIComponent(authorFilter);
         }
@@ -1492,9 +1492,30 @@ async function handler(request: Request): Promise<Response> {
       }
       if (metaOnly) {
         const d = mapNovelDetail(rows[0]);
+        // Jumlah kata per bab: dihitung di database lewat RPC
+        // chapter_word_counts (migrasi 2026-12-01-wordcounts).
+        // Bila RPC belum ada (pra-migrasi), respons tetap jalan
+        // tanpa word_count — frontend menyembunyikan angka kata.
+        let wcMap: Record<string, number> = {};
+        try {
+          const wcRows = await tryRpc("chapter_word_counts", {
+            p_novel_id: id,
+          }) as Record<string, unknown>[] | null;
+          if (Array.isArray(wcRows)) {
+            wcRows.forEach((r) => {
+              wcMap[String(r.chapter_id)] = Number(r.word_count) || 0;
+            });
+          }
+        } catch (_e) { /* RPC belum ada — tanpa word_count */ }
         d.chapters = ((d.chapters as unknown[]) || []).map((c) => {
           const cc = c as Record<string, unknown>;
-          return { id: cc.id, n: cc.n, title: cc.title };
+          const wid = String(cc.id);
+          return {
+            id: cc.id,
+            n: cc.n,
+            title: cc.title,
+            ...(wid in wcMap ? { word_count: wcMap[wid] } : {}),
+          };
         });
         return json(d, 200, origin);
       }
@@ -1519,7 +1540,7 @@ async function handler(request: Request): Promise<Response> {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
       const all = await sbAllRows(
-        "novels?select=*&status=eq.approved&order=created_at.desc",
+        "novels?select=*&status=eq.approved&order=created_at.desc,id.desc",
       ) as NovelRow[];
       attachUsernames(all, await authorUsernameMap());
       const tGenres = new Set(
@@ -1614,7 +1635,7 @@ async function handler(request: Request): Promise<Response> {
       const novelId = decodeURIComponent(parts[2]);
       const revRows = await sbJson(
         "reviews?select=*&novel_id=eq." + encodeURIComponent(novelId) +
-          "&status=eq.approved&order=created_at.desc",
+          "&status=eq.approved&order=created_at.desc,id.desc",
       ) as Record<string, unknown>[];
       return json(
         (revRows || []).map((r) => ({
@@ -2755,13 +2776,13 @@ async function handler(request: Request): Promise<Response> {
         rows = await sbJson(
           "comments?select=*,authors(username)&novel_id=eq." +
             encodeURIComponent(novelId) +
-            "&status=eq.approved&order=created_at.asc",
+            "&status=eq.approved&order=created_at.asc,id.asc",
         ) as Record<string, unknown>[];
       } catch (_e) {
         rows = await sbJson(
           "comments?select=*&novel_id=eq." +
             encodeURIComponent(novelId) +
-            "&status=eq.approved&order=created_at.asc",
+            "&status=eq.approved&order=created_at.asc,id.asc",
         ) as Record<string, unknown>[];
       }
       // Komentar mana yang sudah disukai user ini (bila login).
@@ -3517,7 +3538,7 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "banners"
     ) {
       const rows = await sbJson(
-        "site_banners?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc",
+        "site_banners?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       return json((rows || []).map(mapBanner), 200, origin);
     }
@@ -3528,7 +3549,7 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "events"
     ) {
       const rows = await sbJson(
-        "site_events?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc",
+        "site_events?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       return json((rows || []).map(mapEvent), 200, origin);
     }
@@ -3554,7 +3575,7 @@ async function handler(request: Request): Promise<Response> {
       const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const authors = await sbJson(
-        "authors?select=id,username,display_name,bio,created_at&order=created_at.asc",
+        "authors?select=id,username,display_name,bio,created_at&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       const novels = await sbJson(
         "novels?select=id,author_id",
@@ -3878,7 +3899,7 @@ async function handler(request: Request): Promise<Response> {
       const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const rows = await sbJson(
-        "site_banners?select=*&order=sort_order.asc&order=created_at.asc",
+        "site_banners?select=*&order=sort_order.asc&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       return json((rows || []).map(mapBanner), 200, origin);
     }
@@ -4056,7 +4077,7 @@ async function handler(request: Request): Promise<Response> {
       const adminId = await adminAuthorId(session.author_id);
       if (!adminId) return adminOnly(origin);
       const rows = await sbJson(
-        "site_events?select=*&order=sort_order.asc&order=created_at.asc",
+        "site_events?select=*&order=sort_order.asc&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       return json((rows || []).map(mapEvent), 200, origin);
     }
