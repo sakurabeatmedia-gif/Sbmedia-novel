@@ -16,7 +16,7 @@ try {
   importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
 } catch (e) { /* Monetag gagal dimuat (mis. offline): PWA tetap jalan */ }
 
-const CACHE = 'nara-novel-v1';
+const CACHE = 'nara-novel-v2';
 const SHELL = [
   '/',
  '/manifest.json',
