@@ -289,6 +289,13 @@ function renderTicker(){
   info.push('Tiap novel dinilai sendiri: tembus 1.000 pembaca, novel itu naik ke sistem koin. Punya 10 novel? Kejar 10.000 pembaca.');
   info.push('Novel di bawah 1.000 pembaca tetap gratis — belum bisa dikunci koin. Kejar dulu seribunya.');
   info.push('Syarat ajukan kontrak royalti: minimal satu novelmu sudah dibaca 1.000+ kali. Pengajuan bukan jaminan, kontrak hanya untuk penulis terpilih.');
+  /* --- (b3) Contoh konkret pemilik (2026-12-01): 10 novel, 3 sudah
+         capai target → 3 itu bisa diajukan kontrak, 7 sisanya tetap
+         FREE sampai capai target. Bahkan penulis yang SUDAH dikontrak
+         pun tidak semua novelnya pakai koin — novel yang belum capai
+         target tetap gratis (sistem seperti Fizzo). --- */
+  info.push('Contoh gampangnya: punya 10 novel dan 3 sudah tembus 1.000 pembaca? 3 novel itu bisa diajukan kontrak — 7 sisanya tetap gratis sampai tembus target.');
+  info.push('Sudah dikontrak pun tidak semua novel pakai koin: novel yang belum 1.000 pembaca tetap gratis sampai tembus target.');
   /* --- (c) Info program royalti --- */
   info.push('Program Royalti Segera Hadir — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.');
   info.push('Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.');
