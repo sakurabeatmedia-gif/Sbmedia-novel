@@ -100,7 +100,16 @@ footer{border-top:1px solid var(--line);padding:28px 18px;background:#fff}body.d
 .search{flex:1 1 200px;min-width:0}
 .search input{min-width:0}
 .top-sub{max-width:1360px;margin:auto;padding:0 18px 10px;font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:break-word}
-/* Tombol ghost di atas banner gelap: teks putih di atas putih diperbaiki */
+/* Carousel: jangan tampilkan slide statis basi seolah-olah itu konten
+   terbaru — sembunyikan sampai data banner dari API tiba (atau fetch
+   gagal, baru tampilkan fallback statis). Tanpa ini, siapa pun yang
+   membuka beranda dalam 1-5 detik pertama (saat Edge Function masih
+   cold start) melihat slide lama dan mengira perubahan panel tidak
+   berpengaruh ke website. */
+.banner.is-loading .banner-track{visibility:hidden}
+.banner.is-loading .banner-nav{visibility:hidden}
+.banner.is-loading .dots{visibility:hidden}
+.banner.is-loading::before{content:"Memuat banner…";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.75);font-size:15px;z-index:2}
 .slide-actions .btn-ghost{background:rgba(255,255,255,.94);color:#1e1b2e;border-color:transparent}
 .slide-actions .btn-ghost:hover{background:#fff;color:#1e1b2e}
 /* Kartu event */

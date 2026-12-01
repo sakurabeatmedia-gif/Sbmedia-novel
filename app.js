@@ -955,7 +955,7 @@ async function loadSiteBanners(){
     let track=document.getElementById('bannerTrack');if(!track)return;
     track.innerHTML=list.map(b=>'<div class="slide">'+(safeImgUrl(b.image_url)?'<img src="'+safeImgUrl(b.image_url)+'" alt="">':'')+'<div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+escHtml(escJsStr(b.btn1_target))+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+escHtml(escJsStr(b.btn2_target))+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>').join('')+sakuraSlide;
     bannerCount=list.length+1;bannerIdx=0;goBanner(0);startBanner();
-  }catch(e){/* banner bawaan tetap tampil */}
+  }catch(e){/* banner bawaan tetap tampil */}finally{document.getElementById('banner')?.classList.remove('is-loading')}
 }
 async function loadSiteEvents(){
   try{
@@ -1068,5 +1068,5 @@ async function refreshVipSession(){if(!_sess||!_sess.token)return;if(location.se
    routeInitial jalan duluan, restore halaman terakhir (replaceRoute) akan
    menghapus query itu dan callback gagal diam-diam (tidak ada API, toast,
    atau penautan). */
-captureRef();let _gcb=handleGoogleCallback();routeInitial();calcRoyalty();refreshVipSession();_gcb.then(()=>{fetchNovels();if(currentAuthorId){loadMyContracts();loadCoinBalance();loadMyLists().then(()=>{renderAll();showLib('bookmark')})}});loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');initDraftAutosave();
+captureRef();let _gcb=handleGoogleCallback();routeInitial();calcRoyalty();refreshVipSession();_gcb.then(()=>{fetchNovels();if(currentAuthorId){loadMyContracts();loadCoinBalance();loadMyLists().then(()=>{renderAll();showLib('bookmark')})}});document.getElementById('banner')?.classList.add('is-loading');loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');initDraftAutosave();
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m){if(m.id==='writerModal')closeWriter();else if(m.id==='detailModal'||m.id==='readerModal')closeRouteModal(m.id);else closeModal(m.id)}}))
