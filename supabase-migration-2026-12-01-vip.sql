@@ -20,13 +20,24 @@ alter table public.authors
   add column if not exists avatar_border int not null default 0;
 
 -- Batas nilai yang masuk akal (bukan RLS; RLS tetap melarang anon menulis).
-alter table public.authors
-  add constraint if not exists authors_vip_override_range
-    check (vip_override is null or (vip_override >= 0 and vip_override <= 10)),
-  add constraint if not exists authors_avatar_border_range
-    check (avatar_border >= 0 and avatar_border <= 10),
-  add constraint if not exists authors_total_topup_nonneg
+-- Catatan: PostgreSQL TIDAK mendukung "ADD CONSTRAINT IF NOT EXISTS",
+-- jadi tiap constraint dibungkus DO-block yang menelan duplicate_object
+-- supaya file ini aman dijalankan ulang.
+do $$ begin
+  alter table public.authors add constraint authors_vip_override_range
+    check (vip_override is null or (vip_override >= 0 and vip_override <= 10));
+exception when duplicate_object then null;
+end $$;
+do $$ begin
+  alter table public.authors add constraint authors_avatar_border_range
+    check (avatar_border >= 0 and avatar_border <= 10);
+exception when duplicate_object then null;
+end $$;
+do $$ begin
+  alter table public.authors add constraint authors_total_topup_nonneg
     check (total_topup_rp >= 0);
+exception when duplicate_object then null;
+end $$;
 
 -- Grant VIP 10 (admin) ke dua akun yang diminta user 2026-12-01:
 -- Kirana Larasati (akun pribadi user) + Karina Imuet (akun tes).
