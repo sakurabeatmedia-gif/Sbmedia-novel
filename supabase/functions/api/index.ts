@@ -92,7 +92,9 @@
      GET  /api/auth/google/url        URL authorize login Google (?state=...)
      POST /api/auth/google            tukar code Google -> sesi (buat/link akun)
      POST /api/auth/logout            keluar (hapus sesi)
+     GET  /api/auth/me               profil sesi + status VIP (butuh sesi)
      PATCH /api/auth/profile          ubah nama tampilan & bio
+     POST /api/profile/avatar-border pilih bingkai avatar (butuh sesi; level <= VIP)
      PATCH /api/auth/password         ganti kata sandi
      GET  /api/bookmarks?author_id=.. daftar bookmark penulis
      POST /api/bookmarks/toggle       tambah/hapus bookmark
@@ -872,6 +874,7 @@ async function finishLogin(
   }
   await clearLoginAttempts(username, ip);
   const contact = await authorContact(String(author.id));
+  const vip = await authorVipState(String(author.id));
   return json(
     {
       username: author.username,
@@ -882,6 +885,9 @@ async function finishLogin(
       author_id: author.id,
       email: contact.email,
       has_google: contact.has_google,
+      vip_level: vip.vip_level,
+      total_topup_rp: vip.total_topup_rp,
+      avatar_border: vip.avatar_border,
       token,
     },
     200,
@@ -973,6 +979,100 @@ async function authorContact(
     };
   } catch (_e) {
     return { email: "", has_google: false };
+  }
+}
+
+/* ---------- VIP (tanda total top-up) ----------
+   Level VIP dihitung dari total_topup_rp KUMULATIF (bukan
+   dari saldo): level = jumlah threshold yang sudah dilewati
+   (0 bila di bawah Rp10.000; 10 bila >= Rp10.000.000).
+   vip_override (int 0-10, di-set admin lewat migrasi/SQL)
+   menang atas perhitungan bila tidak null — dipakai untuk
+   grant VIP (mis. kirana_larasati & karina_imuet di VIP 10).
+   avatar_border (0-10) adalah pilihan bingkai avatar user;
+   0 = tanpa border. total_topup_rp dan vip_override TIDAK
+   PERNAH dikembalikan ke klien publik. */
+const VIP_THRESHOLDS = [
+  10000, 25000, 50000, 100000, 250000,
+  500000, 1000000, 2500000, 5000000, 10000000,
+];
+
+type VipRow = {
+  total_topup_rp?: unknown;
+  vip_override?: unknown;
+  avatar_border?: unknown;
+};
+
+function vipLevelFor(totalRp: unknown): number {
+  const total = Number(totalRp) || 0;
+  let level = 0;
+  for (const t of VIP_THRESHOLDS) if (total >= t) level++;
+  return level;
+}
+
+function vipEffective(row: VipRow): number {
+  const ov = row.vip_override;
+  if (ov !== null && ov !== undefined && ov !== "") {
+    const n = Math.floor(Number(ov));
+    if (Number.isFinite(n)) return Math.max(0, Math.min(10, n));
+  }
+  return vipLevelFor(row.total_topup_rp);
+}
+
+function vipAvatarBorder(row: VipRow): number {
+  const n = Math.floor(Number(row.avatar_border) || 0);
+  return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : 0;
+}
+
+/* VIP berikutnya: {level, need_rp} atau null bila sudah VIP 10
+   atau bila level efektif berasal dari override (override
+   tidak punya "berikutnya" dari top-up). */
+function vipNextFor(
+  level: number,
+  totalRp: unknown,
+  hasOverride: boolean,
+): { level: number; need_rp: number } | null {
+  if (hasOverride || level >= 10) return null;
+  const total = Number(totalRp) || 0;
+  const next = level + 1;
+  return { level: next, need_rp: Math.max(0, VIP_THRESHOLDS[next - 1] - total) };
+}
+
+type VipState = {
+  vip_level: number;
+  total_topup_rp: number;
+  avatar_border: number;
+  has_override: boolean;
+};
+
+/* Baca kolom VIP dari baris author via service-role.
+   Kolom baru (total_topup_rp, vip_override, avatar_border)
+   mungkin belum ada bila migrasi belum jalan — baca dengan
+   select eksplisit; bila PostgREST menolak kolom yang belum
+   dikenal (400) atau service key tidak ada, fallback ke
+   0/null supaya login tetap jalan (tidak crash). */
+async function authorVipState(authorId: string): Promise<VipState> {
+  const fallback: VipState = {
+    vip_level: 0,
+    total_topup_rp: 0,
+    avatar_border: 0,
+    has_override: false,
+  };
+  try {
+    const rows = await sbServiceJson(
+      "authors?select=total_topup_rp,vip_override,avatar_border&id=eq." +
+        encodeURIComponent(authorId),
+    ) as Record<string, unknown>[];
+    const r = rows && rows[0] ? rows[0] : null;
+    if (!r) return fallback;
+    return {
+      vip_level: vipEffective(r as VipRow),
+      total_topup_rp: Number(r.total_topup_rp) || 0,
+      avatar_border: vipAvatarBorder(r as VipRow),
+      has_override: r.vip_override !== null && r.vip_override !== undefined,
+    };
+  } catch (_e) {
+    return fallback;
   }
 }
 
@@ -3378,6 +3478,10 @@ async function handler(request: Request): Promise<Response> {
           author_id: author ? author.id : null,
           email: "",
           has_google: false,
+          // Akun baru: belum ada top-up -> VIP 0, tanpa border.
+          vip_level: 0,
+          total_topup_rp: 0,
+          avatar_border: 0,
           token,
         },
         201,
@@ -3706,6 +3810,7 @@ async function handler(request: Request): Promise<Response> {
         }
         // Sesi baru untuk author yang SAMA — akun tidak berpindah.
         const myToken = await createSession(String(me.id));
+        const myVip = await authorVipState(String(me.id));
         return json(
           {
             username: me.username,
@@ -3716,6 +3821,9 @@ async function handler(request: Request): Promise<Response> {
             author_id: me.id,
             email: (me.email as string) || email,
             has_google: true,
+            vip_level: myVip.vip_level,
+            total_topup_rp: myVip.total_topup_rp,
+            avatar_border: myVip.avatar_border,
             token: myToken,
           },
           200,
@@ -3822,6 +3930,7 @@ async function handler(request: Request): Promise<Response> {
         }
       }
       const token = linkedToken ?? await createSession(String(author.id));
+      const gVip = await authorVipState(String(author.id));
       return json(
         {
           username: author.username,
@@ -3832,6 +3941,9 @@ async function handler(request: Request): Promise<Response> {
           author_id: author.id,
           email,
           has_google: true,
+          vip_level: gVip.vip_level,
+          total_topup_rp: gVip.total_topup_rp,
+          avatar_border: gVip.avatar_border,
           token,
         },
         200,
@@ -3849,6 +3961,48 @@ async function handler(request: Request): Promise<Response> {
       if (!session) return unauthorized(origin);
       await deleteSessionByHash(session.token_hash);
       return json({ ok: true }, 200, origin);
+    }
+
+    /* ---- GET /api/auth/me ----
+       Profil sesi saat ini + status VIP, bentuknya SAMA
+       seperti payload finishLogin (login/register/Google)
+       ditambah vip_next. Frontend memanggil ini saat init
+       untuk me-refresh VIP tanpa login ulang. */
+    if (
+      request.method === "GET" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "auth" && parts[2] === "me"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const meRows = await sbServiceJson(
+        "authors?select=id,username,display_name,bio,avatar_url,banner_url,email,google_id&id=eq." +
+          encodeURIComponent(session.author_id),
+      ) as Record<string, unknown>[];
+      const a = meRows && meRows[0] ? meRows[0] : null;
+      if (!a) return json({ error: "Akun tidak ditemukan." }, 404, origin);
+      const vip = await authorVipState(session.author_id);
+      return json(
+        {
+          author_id: session.author_id,
+          username: String(a.username || ""),
+          display_name: String(a.display_name || ""),
+          bio: String((a.bio as string) || ""),
+          avatar_url: String((a.avatar_url as string) || ""),
+          banner_url: String((a.banner_url as string) || ""),
+          email: String((a.email as string) || ""),
+          has_google: !!((a.google_id as string) || ""),
+          vip_level: vip.vip_level,
+          total_topup_rp: vip.total_topup_rp,
+          avatar_border: vip.avatar_border,
+          vip_next: vipNextFor(
+            vip.vip_level,
+            vip.total_topup_rp,
+            vip.has_override,
+          ),
+        },
+        200,
+        origin,
+      );
     }
 
     /* ---- GET /api/novels/:id/comments ---- */
@@ -4393,10 +4547,8 @@ async function handler(request: Request): Promise<Response> {
         data = null;
       }
       if (!res.ok) {
-        const msg = (data && typeof data === "object" &&
-          String(
-            (data as Record<string, unknown>).message || "",
-          )) || "";
+        const msg = String((data && typeof data === "object" &&
+          (data as Record<string, unknown>).message) || "");
         if (
           res.status === 404 || /Could not find the function/i.test(msg)
         ) {
@@ -4440,10 +4592,8 @@ async function handler(request: Request): Promise<Response> {
         data = null;
       }
       if (!res.ok) {
-        const msg = (data && typeof data === "object" &&
-          String(
-            (data as Record<string, unknown>).message || "",
-          )) || "";
+        const msg = String((data && typeof data === "object" &&
+          (data as Record<string, unknown>).message) || "");
         if (
           res.status === 404 || /Could not find the function/i.test(msg)
         ) {
@@ -4620,10 +4770,8 @@ async function handler(request: Request): Promise<Response> {
         data = null;
       }
       if (!res.ok) {
-        const msg = (data && typeof data === "object" &&
-          String(
-            (data as Record<string, unknown>).message || "",
-          )) || "";
+        const msg = String((data && typeof data === "object" &&
+          (data as Record<string, unknown>).message) || "");
         if (
           res.status === 404 || /Could not find the function/i.test(msg)
         ) {
@@ -4784,10 +4932,8 @@ async function handler(request: Request): Promise<Response> {
       fallback: string,
       origin: string,
     ): Response {
-      const msg = (data && typeof data === "object" &&
-        String(
-          (data as Record<string, unknown>).message || "",
-        )) || "";
+      const msg = String((data && typeof data === "object" &&
+        (data as Record<string, unknown>).message) || "");
       if (
         res.status === 404 || /Could not find the function/i.test(msg)
       ) {
@@ -5094,8 +5240,17 @@ async function handler(request: Request): Promise<Response> {
           return json({ error: "Penulis tidak ditemukan." }, 404, origin);
         }
         const aBadges = await computeUserBadges([String(rows[0].id)]);
+        // VIP + border publik (bukan demo): level efektif + pilihan
+        // border user itu. total_topup_rp / vip_override TIDAK
+        // PERNAH dikembalikan ke publik.
+        const aVip = await authorVipState(String(rows[0].id));
         return json(
-          { ...rows[0], badge: aBadges.get(String(rows[0].id)) || "pengguna" },
+          {
+            ...rows[0],
+            badge: aBadges.get(String(rows[0].id)) || "pengguna",
+            vip_level: aVip.vip_level,
+            avatar_border: aVip.avatar_border,
+          },
           200,
           origin,
         );
@@ -5119,6 +5274,7 @@ async function handler(request: Request): Promise<Response> {
       );
       const aBadges = await computeUserBadges([String(a.id)]);
       const aBadge = aBadges.get(String(a.id)) || "pengguna";
+      const aVip = await authorVipState(String(a.id));
       return json({
         id: a.id,
         username: a.username,
@@ -5131,6 +5287,8 @@ async function handler(request: Request): Promise<Response> {
         novel_count: (nCount || []).length,
         total_reads: totalReads,
         badge: aBadge,
+        vip_level: aVip.vip_level,
+        avatar_border: aVip.avatar_border,
       }, 200, origin);
     }
 
@@ -5320,6 +5478,57 @@ async function handler(request: Request): Promise<Response> {
         }
       }
       return json({ ok: true, display_name: displayName, bio, avatar_url: avatarUrl, banner_url: bannerUrl, email: finalEmail }, 200, origin);
+    }
+
+    /* ---- POST /api/profile/avatar-border {level} ----
+       Pilih bingkai avatar (0 = tanpa border, 1-10 = VIP 1-10).
+       Level hanya bisa dipakai bila <= vip_level efektif user.
+       authors tidak punya policy tulis untuk anon, jadi update
+       lewat service-role. */
+    if (
+      request.method === "POST" && parts.length === 3 && parts[0] === "api" &&
+      parts[1] === "profile" && parts[2] === "avatar-border"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const body = await readJsonBody(request);
+      const levelRaw = body ? body.level : undefined;
+      const level = typeof levelRaw === "number"
+        ? levelRaw
+        : Number(levelRaw);
+      if (!Number.isInteger(level) || level < 0 || level > 10) {
+        return badRequest(origin, "Level border harus bilangan bulat 0-10.");
+      }
+      const vip = await authorVipState(session.author_id);
+      if (level > vip.vip_level) {
+        return json(
+          {
+            error: "vip_tidak_cukup",
+            need_level: level,
+            need_rp: vip.has_override
+              ? 0
+              : Math.max(0, VIP_THRESHOLDS[level - 1] - vip.total_topup_rp),
+          },
+          403,
+          origin,
+        );
+      }
+      try {
+        await sbServiceJson(
+          "authors?id=eq." + encodeURIComponent(session.author_id),
+          {
+            method: "PATCH",
+            body: JSON.stringify({ avatar_border: level }),
+          },
+        );
+      } catch (_e) {
+        return json({ error: "Gagal menyimpan border avatar." }, 500, origin);
+      }
+      return json(
+        { ok: true, avatar_border: level, vip_level: vip.vip_level },
+        200,
+        origin,
+      );
     }
 
     /* ---- PATCH /api/auth/password ----
