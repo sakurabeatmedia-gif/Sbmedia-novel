@@ -1656,7 +1656,8 @@ async function handler(request: Request): Promise<Response> {
       // push) mengharapkan array; jangan merusaknya.
       const paged = url.searchParams.has("limit") ||
         url.searchParams.has("offset") || url.searchParams.has("mine") ||
-        url.searchParams.has("author_id");
+        url.searchParams.has("author_id") ||
+        url.searchParams.has("search") || url.searchParams.has("q");
       if (!paged) {
         let legacy = await sbAllRows(
           "novels?select=*&status=eq.approved&order=created_at.desc,id.desc",
@@ -1705,6 +1706,23 @@ async function handler(request: Request): Promise<Response> {
         if (authorFilter) {
           base += "&author_id=eq." + encodeURIComponent(authorFilter);
         }
+      }
+      // Pencarian server (judul / nama penulis): ?search= / ?q=
+      // — saring di PostgREST supaya novel di luar 30 pertama
+      // tetap ketemu (sebelumnya pencarian hanya menyaring
+      // 30 novel yang sudah dimuat di browser). Sanitasi: buang
+      // karakter yang merusak sintaks or(...) PostgREST dan
+      // wildcard ilike (% _ *), lalu pola *istilah* (mengandung,
+      // tak peduli huruf besar-kecil).
+      const searchRaw =
+        (url.searchParams.get("search") || url.searchParams.get("q") || "")
+          .trim();
+      const searchTerm = searchRaw.slice(0, 100)
+        .replace(/[%_\\*(),]/g, "").replace(/\s+/g, " ").trim();
+      if (searchTerm) {
+        const enc = encodeURIComponent(searchTerm);
+        base += "&or=(title.ilike.*" + enc +
+          "*,author_name.ilike.*" + enc + "*)";
       }
       const page = await sbPage(base, offset, true, limit);
       let novels = page.rows as NovelRow[];
