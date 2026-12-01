@@ -26,7 +26,7 @@ const API_BASE="https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api";
    kotak kosong. Iklan video muncul lewat unit in-article (tengah
    bab) dan auto (beranda/detail). Auto ads diatur dari dashboard. */
 const ADSENSE_PUB_ID='ca-pub-9984667858483330';
-const ADSENSE_SLOTS={home:'',reader:'',detail:''};
+const ADSENSE_SLOTS={home:'5544910959',reader:'6704794433',detail:'6170054921'};
 let _adsScriptLoaded=false;
 function adsInit(){if(!ADSENSE_PUB_ID||_adsScriptLoaded)return;_adsScriptLoaded=true;let s=document.createElement('script');s.async=true;s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADSENSE_PUB_ID;s.crossOrigin='anonymous';document.head.appendChild(s)}
 function adUnit(name){let slot=ADSENSE_SLOTS[name];if(!ADSENSE_PUB_ID||!slot)return '';adsInit();setTimeout(function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}},0);if(name==='reader')return '<div class="ad-slot"><span class="ad-label">Iklan</span><ins class="adsbygoogle" style="display:block;text-align:center" data-ad-layout="in-article" data-ad-format="fluid" data-ad-client="'+ADSENSE_PUB_ID+'" data-ad-slot="'+slot+'"></ins></div>';return '<div class="ad-slot"><span class="ad-label">Iklan</span><ins class="adsbygoogle" style="display:block" data-ad-client="'+ADSENSE_PUB_ID+'" data-ad-slot="'+slot+'" data-ad-format="auto" data-full-width-responsive="true"></ins></div>'}
