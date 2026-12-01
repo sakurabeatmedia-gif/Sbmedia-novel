@@ -392,16 +392,17 @@ body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat c
    atas bingkai — masih di zona mahkota, jadi tidak menabrak layout
    (picker sudah punya padding atas 48px; halaman penulis/Akun
    memang sudah dilewati mahkota frame). */
-.frame-flames{position:absolute;left:50%;bottom:78%;transform:translateX(-50%);width:84%;height:58%;pointer-events:none;z-index:5;display:flex;align-items:flex-end;justify-content:center;gap:6%}
+.frame-flames{position:absolute;left:50%;bottom:76%;transform:translateX(-50%);width:98%;height:66%;pointer-events:none;z-index:5;display:flex;align-items:flex-end;justify-content:center;gap:4%}
 .frame-flames .flame{flex:0 0 auto;transform-origin:50% 100%;animation:flameFlicker .8s ease-in-out infinite alternate}
-.frame-flames .flame.f1{width:26%;height:62%;animation-delay:-.2s}
-.frame-flames .flame.f2{width:34%;height:100%}
-.frame-flames .flame.f3{width:26%;height:70%;animation-delay:-.45s}
+.frame-flames .flame.f1{width:30%;height:78%;animation-delay:-.2s}
+.frame-flames .flame.f2{width:38%;height:100%}
+.frame-flames .flame.f3{width:30%;height:84%;animation-delay:-.45s}
 @keyframes flameFlicker{from{transform:scaleY(1) skewX(-2deg)}to{transform:scaleY(1.14) skewX(2.5deg)}}
-.frame-flames .ember{position:absolute;width:7%;aspect-ratio:1;border-radius:50%;background:#fde68a;animation:emberRise 1.6s linear infinite}
-.frame-flames .ember.e1{left:28%;bottom:55%}
+.frame-flames .ember{position:absolute;width:10%;aspect-ratio:1;border-radius:50%;background:#fde68a;box-shadow:0 0 6px 2px rgba(253,230,138,.9);animation:emberRise 1.6s linear infinite}
+.frame-flames .ember.e1{left:24%;bottom:55%}
 .frame-flames .ember.e2{left:64%;bottom:40%;animation-delay:.8s}
-@keyframes emberRise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-160%);opacity:0}}
+.frame-flames .ember.e3{left:45%;bottom:65%;animation-delay:1.2s}
+@keyframes emberRise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-200%);opacity:0}}
 .lock-screen{text-align:center;padding:20px 8px}
 .lock-screen .lock-ic{width:64px;height:64px;margin:0 auto 8px;color:var(--purple)}
 .lock-screen .lock-ic svg{width:64px;height:64px}
