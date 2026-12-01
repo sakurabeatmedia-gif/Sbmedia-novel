@@ -16,12 +16,12 @@ try {
   importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
 } catch (e) { /* Monetag gagal dimuat (mis. offline): PWA tetap jalan */ }
 
-/* v5 (2026-12-01): naikkan versi cache setiap kali shell berubah
-   (app.js/style.css) supaya semua browser — termasuk yang sudah
+/* v6 (2026-12-01): naikkan versi cache setiap kali shell berubah
+   (app.js/index.html) supaya semua browser — termasuk yang sudah
    memasang SW lama — mengambil shell terbaru, bukan app.js basi
-   dari cache. Tanpa ini, perbaikan situs (mis. status loading
-   carousel) tidak pernah sampai ke pengunjung lama. */
-const CACHE = 'nara-novel-v5';
+   dari cache. Tanpa ini, perbaikan situs (mis. latar + teks +
+   banner kedua) tidak pernah sampai ke pengunjung lama. */
+const CACHE = 'nara-novel-v6';
 const SHELL = [
   '/',
  '/style.css',
