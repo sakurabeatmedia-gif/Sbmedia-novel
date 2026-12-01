@@ -319,3 +319,22 @@ body.dark .chat-badge-reader{background:#2a2438;color:#b8a8cc}
 body.chat-open .ticker{display:none}
 body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat chat: ruang untuk pesan */
 @media(min-width:721px){.chat-layout{min-height:480px}}
+
+/* Bingkai avatar VIP: gambar render Blender asli (assets/avatar-borders/vip-N.png), bukan SVG/CSS */
+.avatar-frame-wrap{position:relative;display:inline-flex;flex-shrink:0}
+.avatar-frame{position:absolute;inset:-20%;width:140%;height:140%;pointer-events:none;object-fit:contain;z-index:3}
+.vip-frame-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
+@media(max-width:720px){.vip-frame-grid{grid-template-columns:repeat(3,1fr)}}
+.vip-frame-opt{border:2px solid var(--line);border-radius:14px;padding:10px 4px 8px;background:var(--card);cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:var(--text)}
+.vip-frame-opt.on{border-color:var(--purple);box-shadow:0 0 0 3px #ede9fe}
+.vip-frame-opt .avatar-frame-wrap{width:64px;height:64px}
+.vip-frame-opt .profile-avatar{width:64px;height:64px;font-size:26px;border-width:3px}
+
+/* ===== Novel premium (v=20261201w) ===== */
+.premium-badge{background:#fef3c7!important;color:#92400e!important;border:1px solid #f59e0b}
+.lock-screen{text-align:center;padding:20px 8px}
+.lock-screen .lock-ic{width:64px;height:64px;margin:0 auto 8px;color:var(--purple)}
+.lock-screen .lock-ic svg{width:64px;height:64px}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px}
+.price-grid label{font-size:13px}
+.price-grid input{margin-top:4px}
