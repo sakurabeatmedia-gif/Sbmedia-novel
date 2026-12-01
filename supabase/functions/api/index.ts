@@ -1132,9 +1132,9 @@ async function adminAuthorId(authorId: string): Promise<string | null> {
    Nilai badge yang dikembalikan (dipakai chat, komentar, halaman
    penulis, halaman Akun):
      admin           = pemilik (email == ADMIN_EMAIL)
-     admin-kw        = KHUSUS akun @kirana_larasati (gelar lucu, BUKAN
-                       admin sungguhan; dicek dari username, tidak bisa
-                       dipilih akun lain)
+     admin-kw        = KHUSUS akun @kirana_larasati dan @karina_imuet
+                       (gelar lucu, BUKAN admin sungguhan; dicek dari
+                       username, tidak bisa dipilih akun lain)
      penulis-nara    = kontrak disetujui
      penulis-lepas   = sudah menerbitkan >=1 novel, belum berkontrak
      pemburu-ending  = sudah membaca sampai bab terakhir >=3 novel
@@ -1165,9 +1165,12 @@ async function computeUserBadges(
       if (String(a.email || "").toLowerCase() === ADMIN_EMAIL) {
         admins.add(String(a.id));
       }
-      // Gelar khusus HANYA untuk @kirana_larasati — dicek dari username
-      // (unik di tabel authors), bukan dari pengaturan yang bisa dipilih.
-      if (String(a.username || "").toLowerCase() === "kirana_larasati") {
+      // Gelar khusus HANYA untuk @kirana_larasati dan @karina_imuet —
+      // dicek dari username (unik di tabel authors), bukan dari
+      // pengaturan yang bisa dipilih.
+      if (["kirana_larasati", "karina_imuet"].includes(
+        String(a.username || "").toLowerCase(),
+      )) {
         adminKw.add(String(a.id));
       }
       if (a.created_at) {
