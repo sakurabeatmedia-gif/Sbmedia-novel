@@ -67,7 +67,7 @@ let currentGenreFilter="";
 let currentNovel=null,currentChapter=0;
 let draftBagian=JSON.parse(localStorage.getItem("nara_draft_bagian")||"[]");
 let draftDetail=JSON.parse(localStorage.getItem("nara_draft_detail")||"null");
-let bannerIdx=0,bannerTimer=null,bannerCount=4;
+let bannerIdx=0,bannerTimer=null,bannerCount=5;
 let coverFile=null;
 let editingNovelId=null,managingNovelId=null,managingNovel=null,editingChapterId=null,editCoverFile=null;
 let lastReadNovelId="";
@@ -939,9 +939,10 @@ async function loadSiteBanners(){
   try{
     let r=await fetch(API_BASE+"/banners");if(!r.ok)return;
     let list=await r.json();if(!Array.isArray(list)||!list.length)return;
+    let sakuraSlide='<div class="slide"><img src="/assets/decor/banner5-sakura.webp"><div class="slide-content"><span class="badge"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(288 12 12)"/></svg> MEMBACA DI BAWAH SAKURA</span><h2>Membaca di Bawah<br>Sakura</h2><p>Cerita hangat menanti di bawah kelopak sakura.</p><div class="slide-actions"><button class="btn btn-pink" onclick="go(\'jelajahi\')">Jelajahi Novel</button><button class="btn btn-ghost" onclick="go(\'tulis\')">Tulis Cerita</button></div></div></div>';
     let track=document.getElementById('bannerTrack');if(!track)return;
-    track.innerHTML=list.map(b=>'<div class="slide">'+(safeImgUrl(b.image_url)?'<img src="'+safeImgUrl(b.image_url)+'" alt="">':'')+'<div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+escHtml(escJsStr(b.btn1_target))+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+escHtml(escJsStr(b.btn2_target))+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>').join('');
-    bannerCount=list.length;bannerIdx=0;goBanner(0);startBanner();
+    track.innerHTML=list.map(b=>'<div class="slide">'+(safeImgUrl(b.image_url)?'<img src="'+safeImgUrl(b.image_url)+'" alt="">':'')+'<div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+escHtml(escJsStr(b.btn1_target))+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+escHtml(escJsStr(b.btn2_target))+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>').join('')+sakuraSlide;
+    bannerCount=list.length+1;bannerIdx=0;goBanner(0);startBanner();
   }catch(e){/* banner bawaan tetap tampil */}
 }
 async function loadSiteEvents(){
