@@ -5901,7 +5901,11 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "settings"
     ) {
       try {
-        const rows = await sbJson(
+        /* Baca lewat service role: site_settings sengaja TIDAK punya
+           kebijakan SELECT publik (tulis hanya lewat CMS), jadi baca
+           anon selalu kosong karena RLS. Isinya memang untuk tampil
+           publik di situs, jadi endpoint ini yang membacakannya. */
+        const rows = await sbServiceJson(
           "site_settings?select=key,value&order=key.asc",
         ) as Record<string, unknown>[];
         const settings: Record<string, unknown> = {};
