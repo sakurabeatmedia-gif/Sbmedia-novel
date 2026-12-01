@@ -373,19 +373,17 @@ body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat c
 .vip-royal{background:linear-gradient(135deg,#fff8c4,#ffd94d 30%,#e6a817 55%,#fff0a0 80%,#c9930a);color:#3a2703;border-color:#8a6d00;box-shadow:0 0 10px rgba(230,168,23,.65),0 1px 4px rgba(138,109,0,.5)}
 .vip-royal::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:vipShine 2.8s ease-in-out infinite}
 @keyframes vipShine{0%{left:-60%}55%{left:130%}100%{left:130%}}
-/* ===== Cincin api VIP 10 — sprite api ASLI (vinish.dev, CC BY 4.0) =====
-   Bukan gambar kode: tiap lidah api adalah satu frame dari sprite
-   sheet "Fire Loop" (PNG 512, 64 frame 8x8, 30fps, alpha) hasil
-   render. 12 sprite melingkari avatar; JS (ticker di bawah)
-   menggeser background-position tiap 33ms. Atribusi wajib ada di
-   footer situs. */
+/* ===== Cincin api VIP 10 — VIDEO api ASLI (MP4, vinish.dev, CC BY 4.0) =====
+   Video MP4 256x256 (64 frame 30fps, loop 2,13 detik) — 12 lidah api
+   asli hasil render yang sudah disusun melingkar. Latar hitam +
+   mix-blend-mode:screen supaya hanya api yang tampil di atas avatar.
+   Atribusi wajib ada di footer situs. */
 .frame-fire-ring{position:absolute;left:50%;top:50%;width:150%;height:150%;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
 .frame-fire-base{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 36%,rgba(220,38,38,.5) 43%,rgba(249,115,22,.75) 50%,rgba(254,243,199,.6) 55%,transparent 63%);filter:blur(3px);animation:firePulse 1.6s ease-in-out infinite alternate}
 @keyframes firePulse{from{opacity:.55;transform:scale(1)}to{opacity:.95;transform:scale(1.03)}}
-.frame-fire-spin{position:absolute;inset:0;animation:fireRingSpin 16s linear infinite;filter:drop-shadow(0 0 6px rgba(255,110,0,.6))}
+.frame-fire-spin{position:absolute;inset:0;animation:fireRingSpin 16s linear infinite}
 @keyframes fireRingSpin{to{transform:rotate(360deg)}}
-.fr-flame{position:absolute;width:30%;height:30%;margin:-15% 0 0 -15%}
-.fire-sprite{width:100%;height:100%;background-image:url(assets/fire-loop-512.png);background-size:800% 800%;background-repeat:no-repeat;background-position:0% 0%}
+.fire-video{position:absolute;left:50%;top:50%;width:200%;height:200%;transform:translate(-50%,-50%);mix-blend-mode:screen;pointer-events:none}
 .frame-fire-ring .ember{position:absolute;width:6%;aspect-ratio:1;border-radius:50%;background:#fde68a;box-shadow:0 0 6px 2px rgba(253,230,138,.9);animation:emberRise 1.8s linear infinite}
 .frame-fire-ring .ember.e1{left:32%;top:10%}
 .frame-fire-ring .ember.e2{left:62%;top:4%;animation-delay:.8s}
