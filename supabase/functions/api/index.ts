@@ -1591,7 +1591,10 @@ function novelVisible(
 const PREMIUM_503 =
   "Fitur novel premium belum aktif. Jalankan migrasi premium (tabel chapter_unlocks + kolom coin_price/is_premium + RPC unlock_chapter) dulu.";
 const PREMIUM_FREE_CHAPTERS = 5; // Bab 1-5 selalu gratis.
-const PREMIUM_MAX_COIN_PRICE = 10; // Batas harga per bab (0-10 koin).
+// TIDAK ADA batas atas harga per bab (perintah pemilik 2026-12-01):
+// penulis bebas menentukan harga berapa pun per bab novelnya.
+// Dulu ada PREMIUM_MAX_COIN_PRICE = 10 + CHECK di DB — dicabut
+// karena harga karya yang bagus tidak boleh dibatasi 10 koin.
 /* Rate limit unlock (best-effort, in-memory per instance Edge —
    tidak ada RPC rate limit generik di DB; pola login memakai RPC
    khusus login, jadi di sini memakai jendela geser sederhana):
@@ -2646,7 +2649,8 @@ async function handler(request: Request): Promise<Response> {
     /* ---- POST /api/novels/:id/pricing ----
        Simpan is_premium + harga koin per bab. Hanya pemilik
        (403 bila bukan). Bab 1-5 DIPAKSA 0 di server walau
-       klien mengirim lain. Validasi harga: bulat 0-10 koin. */
+       klien mengirim lain. Validasi harga: bulat >= 0 koin,
+       TANPA batas atas (perintah pemilik 2026-12-01). */
     if (
       request.method === "POST" && parts.length === 4 && parts[0] === "api" &&
       parts[1] === "novels" && parts[3] === "pricing"
@@ -2697,13 +2701,10 @@ async function handler(request: Request): Promise<Response> {
           return badRequest(origin, "Nomor bab harus bilangan bulat >= 1.");
         }
         const price = Number(v);
-        if (
-          !Number.isInteger(price) || price < 0 ||
-          price > PREMIUM_MAX_COIN_PRICE
-        ) {
+        if (!Number.isInteger(price) || price < 0) {
           return badRequest(
             origin,
-            "Harga bab harus bilangan bulat 0-10 koin.",
+            "Harga bab harus bilangan bulat >= 0 koin (tanpa batas atas).",
           );
         }
         // Bab 1-5 dipaksa gratis di server.

@@ -471,8 +471,8 @@ async function loadPricingEditor(novelId){
       let h="";
       for(let i=1;i<=count;i++){
         let v=(typeof prices[i]==="number"?prices[i]:(typeof prices[String(i)]==="number"?prices[String(i)]:0));
-        if(i<=5){h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="0" min="0" max="10" disabled><span>Gratis (wajib)</span></label>'}
-        else{h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="'+v+'" min="0" max="10"><span>koin</span></label>'}
+        if(i<=5){h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="0" min="0" disabled><span>Gratis (wajib)</span></label>'}
+        else{h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="'+v+'" min="0"><span>koin</span></label>'}
       }
       list.innerHTML=h;
     }else{
@@ -489,7 +489,7 @@ async function savePricing(){
     let n=userNovels.find(x=>x.id===editingNovelId);
     let count=n?n.chapters||0:0;
     let prices={};
-    for(let i=6;i<=count;i++){let el=document.getElementById("price-ch-"+i);let v=el?parseInt(el.value,10):0;if(isNaN(v))v=0;prices[i]=Math.max(0,Math.min(10,v))}
+    for(let i=6;i<=count;i++){let el=document.getElementById("price-ch-"+i);let v=el?parseInt(el.value,10):0;if(isNaN(v))v=0;prices[i]=Math.max(0,v)}
     let isPremium=document.getElementById("ePremium").checked;
     await apiRequest("/api/novels/"+encodeURIComponent(editingNovelId)+"/pricing",{method:"POST",body:JSON.stringify({is_premium:isPremium,prices:prices})});
     toast("Harga bab disimpan.");
