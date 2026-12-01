@@ -973,7 +973,15 @@ async function loadSiteBanners(){
 }
 /* Banner kedua di beranda (placement home-2): carousel sendiri. */
 function renderBanner2(list){
-  let wrap=document.getElementById('banner2Wrap');if(!wrap)return;
+  let wrap=document.getElementById('banner2Wrap');
+  if(!wrap){
+    /* HTML lama tanpa slot banner kedua: buat wadahnya sendiri. */
+    let secs=document.querySelectorAll('#page-beranda .section'),anchor=null;
+    secs.forEach(s=>{if(!anchor&&(s.textContent||'').indexOf('Peringkat Teratas')>=0)anchor=s;});
+    if(!anchor)return;
+    wrap=document.createElement('div');wrap.id='banner2Wrap';
+    anchor.parentNode.insertBefore(wrap,anchor);
+  }
   if(!Array.isArray(list)||!list.length){wrap.innerHTML='';banner2List=[];return;}
   wrap.innerHTML='<div class="banner" id="banner2"><div class="banner-track" id="banner2Track">'+list.map(bannerSlideHTML).join('')+'</div><button class="banner-nav prev" onclick="moveBanner2(-1)">\u2039</button><button class="banner-nav next" onclick="moveBanner2(1)">\u203a</button><div class="dots" id="banner2Dots"></div></div>';
   banner2List=list;banner2Idx=0;goBanner2(0);startBanner2();
@@ -996,16 +1004,35 @@ function applyPageBanners(groups){
   }
 }
 /* Pengaturan situs dari CMS: latar (PC/ponsel) + teks yang bisa diubah. */
+/* Fallback teks situs untuk halaman HTML lama (tanpa span data-site-text).
+   Judul dicari dari teks bawaannya; hanya node teks di dalam h2 yang
+   diganti, ikon SVG tetap utuh. Tagline footer dilewati (isinya campuran
+   teks + <b>, tidak aman diganti dari teks polos). */
+function applySiteTextFallback(st){
+  const MAP={'text.home.trending':'Trending Minggu Ini','text.home.new':'Novel Terbaru','text.home.top':'Peringkat Teratas','text.page.jelajahi':'Jelajahi Novel','text.page.peringkat':'Peringkat Novel','text.page.event':'Semua Event','text.page.tulis':'Tulis Novel','text.page.perpustakaan':'Perpustakaan Saya','text.page.akun':'Akun & Pengaturan'};
+  document.querySelectorAll('h2').forEach(h=>{
+    let t=(h.textContent||'').trim();
+    for(let k in MAP){
+      if(t===MAP[k]&&typeof st[k]==='string'&&st[k]){
+        h.childNodes.forEach(n=>{if(n.nodeType===3&&(n.textContent||'').trim()===MAP[k])n.textContent=' '+st[k];});
+      }
+    }
+  });
+  let tl=document.querySelector('.ticker-label');
+  if(tl&&typeof st['text.ticker.label']==='string'&&st['text.ticker.label'])tl.textContent=st['text.ticker.label'];
+}
 async function loadSiteSettings(){
   try{
     let r=await fetch(API_BASE+"/settings",{cache:"no-store"});if(!r.ok)return;
     let j=await r.json();let st=(j&&j.settings)||{};
     siteSettings=st;
     applySiteBackground(st);
-    document.querySelectorAll('[data-site-text]').forEach(el=>{
+    let _spans=document.querySelectorAll('[data-site-text]'),_hit=false;
+    _spans.forEach(el=>{
       let k=el.getAttribute('data-site-text');
-      if(typeof st[k]==='string'&&st[k])el.textContent=st[k];
+      if(typeof st[k]==='string'&&st[k]){el.textContent=st[k];_hit=true;}
     });
+    if(!_hit)applySiteTextFallback(st);
   }catch(e){/* pengaturan gagal dimuat — situs pakai default */}
 }
 function applySiteBackground(st){
