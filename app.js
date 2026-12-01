@@ -68,6 +68,11 @@ let currentNovel=null,currentChapter=0;
 let draftBagian=JSON.parse(localStorage.getItem("nara_draft_bagian")||"[]");
 let draftDetail=JSON.parse(localStorage.getItem("nara_draft_detail")||"null");
 let bannerIdx=0,bannerTimer=null,bannerCount=5;
+let banner2List=[],banner2Idx=0,banner2Timer=null;
+let siteSettings={};
+/* Penempatan banner halaman: kunci = placement di site_banners,
+   nilai = id section halaman di index.html. */
+const PAGE_BANNER_TARGETS={jelajahi:'page-jelajahi',peringkat:'page-peringkat',tulis:'page-tulis',perpustakaan:'page-perpustakaan',akun:'page-akun',event:'page-event'};
 let coverFile=null;
 let editingNovelId=null,managingNovelId=null,managingNovel=null,editingChapterId=null,editCoverFile=null;
 let lastReadNovelId="";
@@ -947,15 +952,71 @@ function prevChapter(){if(currentChapter>0)openReader(currentChapter-1);else toa
 async function toggleBookmark(id,btn){if(!currentUser||!currentAuthorId){openModal("loginModal");toast("Masuk dulu untuk bookmark.");return}if(!busyTake('bm-'+id))return;let old=setBtnBusy(btn,'…');try{let r=await apiRequest("/api/bookmarks/toggle",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:id})});bookmarks=r.bookmarked?[...bookmarks,id]:bookmarks.filter(x=>x!==id);toast(r.bookmarked?"Bookmark ditambahkan":"Bookmark dihapus.");renderAll()}catch(e){restoreBtn(btn,old);toast("Gagal memperbarui bookmark: "+e.message)}finally{busyDrop('bm-'+id)}}
 async function toggleLike(id,btn){if(!currentUser||!currentAuthorId){openModal("loginModal");return}if(!busyTake('lk-'+id))return;let old=setBtnBusy(btn,'…');try{let r=await apiRequest("/api/likes/toggle",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:id})});likes=r.liked?[...likes,id]:likes.filter(x=>x!==id);toast(r.liked?"Terima kasih":"Like dihapus.")}catch(e){restoreBtn(btn,old);toast("Gagal memperbarui like: "+e.message)}finally{busyDrop('lk-'+id)}}
 async function addComment(){if(!currentUser||!currentAuthorId){openModal("loginModal");toast("Masuk dulu untuk komentar.");return}let v=document.getElementById("commentInput").value.trim();if(!v)return;if(addComment._busy)return;addComment._busy=true;let btn=document.getElementById("commentSendBtn");let old=setBtnBusy(btn,'Mengirim…');try{await apiRequest("/api/comments",{method:"POST",body:JSON.stringify({author_id:currentAuthorId,novel_id:currentNovel.id,content:v,parent_id:replyTo||null})});document.getElementById("commentInput").value="";cancelReply();toast("Komentar terkirim");renderComments(currentNovel.id)}catch(e){toast("Gagal mengirim komentar: "+e.message)}finally{addComment._busy=false;restoreBtn(btn,old)}}
+/* HTML satu slide banner — dipakai carousel utama dan banner kedua. */
+function bannerSlideHTML(b){
+  return '<div class="slide">'+(safeImgUrl(b.image_url)?'<img src="'+safeImgUrl(b.image_url)+'" alt="">':'')+'<div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+escHtml(escJsStr(b.btn1_target))+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+escHtml(escJsStr(b.btn2_target))+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>';
+}
 async function loadSiteBanners(){
   try{
-    let r=await fetch(API_BASE+"/banners");if(!r.ok)return;
-    let list=await r.json();if(!Array.isArray(list)||!list.length)return;
-    let sakuraSlide='<div class="slide"><img src="/assets/decor/banner5-sakura-anime.webp"><div class="slide-content"><span class="badge"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(288 12 12)"/></svg> MEMBACA DI BAWAH SAKURA</span><h2>Membaca di Bawah<br>Sakura</h2><p>Cerita hangat menanti di bawah kelopak sakura.</p><div class="slide-actions"><button class="btn btn-pink" onclick="go(\'jelajahi\')">Jelajahi Novel</button><button class="btn btn-ghost" onclick="go(\'tulis\')">Tulis Cerita</button></div></div></div>';
-    let track=document.getElementById('bannerTrack');if(!track)return;
-    track.innerHTML=list.map(b=>'<div class="slide">'+(safeImgUrl(b.image_url)?'<img src="'+safeImgUrl(b.image_url)+'" alt="">':'')+'<div class="slide-content">'+(b.badge?'<span class="badge">'+escHtml(b.badge)+'</span>':'')+'<h2>'+escHtml(b.title).replace(/\n/g,'<br>')+'</h2>'+(b.subtitle?'<p>'+escHtml(b.subtitle)+'</p>':'')+'<div class="slide-actions">'+(b.btn1_text?'<button class="btn btn-pink" onclick="go(\''+escHtml(escJsStr(b.btn1_target))+'\')">'+escHtml(b.btn1_text)+'</button>':'')+(b.btn2_text?'<button class="btn btn-ghost" onclick="go(\''+escHtml(escJsStr(b.btn2_target))+'\')">'+escHtml(b.btn2_text)+'</button>':'')+'</div></div></div>').join('')+sakuraSlide;
-    bannerCount=list.length+1;bannerIdx=0;goBanner(0);startBanner();
+    let r=await fetch(API_BASE+"/banners?placement=all");if(!r.ok)return;
+    let all=await r.json();if(!Array.isArray(all))return;
+    let groups={};all.forEach(b=>{let pl=(b.placement||'home');(groups[pl]=groups[pl]||[]).push(b)});
+    let list=groups['home']||[];
+    if(list.length){
+      let sakuraSlide='<div class="slide"><img src="/assets/decor/banner5-sakura-anime.webp"><div class="slide-content"><span class="badge"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.6" rx="2.5" ry="3.4" transform="rotate(288 12 12)"/></svg> MEMBACA DI BAWAH SAKURA</span><h2>Membaca di Bawah<br>Sakura</h2><p>Cerita hangat menanti di bawah kelopak sakura.</p><div class="slide-actions"><button class="btn btn-pink" onclick="go(\'jelajahi\')">Jelajahi Novel</button><button class="btn btn-ghost" onclick="go(\'tulis\')">Tulis Cerita</button></div></div></div>';
+      let track=document.getElementById('bannerTrack');
+      if(track){track.innerHTML=list.map(bannerSlideHTML).join('')+sakuraSlide;bannerCount=list.length+1;bannerIdx=0;goBanner(0);startBanner();}
+    }
+    renderBanner2(groups['home-2']||[]);
+    applyPageBanners(groups);
   }catch(e){/* banner bawaan tetap tampil */}finally{document.getElementById('banner')?.classList.remove('is-loading')}
+}
+/* Banner kedua di beranda (placement home-2): carousel sendiri. */
+function renderBanner2(list){
+  let wrap=document.getElementById('banner2Wrap');if(!wrap)return;
+  if(!Array.isArray(list)||!list.length){wrap.innerHTML='';banner2List=[];return;}
+  wrap.innerHTML='<div class="banner" id="banner2"><div class="banner-track" id="banner2Track">'+list.map(bannerSlideHTML).join('')+'</div><button class="banner-nav prev" onclick="moveBanner2(-1)">\u2039</button><button class="banner-nav next" onclick="moveBanner2(1)">\u203a</button><div class="dots" id="banner2Dots"></div></div>';
+  banner2List=list;banner2Idx=0;goBanner2(0);startBanner2();
+  let b2=document.getElementById('banner2');if(b2){b2.addEventListener('mouseenter',()=>clearInterval(banner2Timer));b2.addEventListener('mouseleave',startBanner2);}
+}
+function renderBanner2Dots(){let d=document.getElementById('banner2Dots');if(!d)return;d.innerHTML=banner2List.map((_,i)=>'<button class="'+(i===banner2Idx?'on':'')+'" onclick="goBanner2('+i+')"></button>').join('')}
+function goBanner2(i){let t=document.getElementById('banner2Track');if(!t||!banner2List.length)return;banner2Idx=((i%banner2List.length)+banner2List.length)%banner2List.length;t.style.transform='translateX(-'+(banner2Idx*100)+'%)';renderBanner2Dots()}
+function moveBanner2(d){goBanner2(banner2Idx+d)}
+function startBanner2(){clearInterval(banner2Timer);if(banner2List.length>1)banner2Timer=setInterval(()=>moveBanner2(1),4000)}
+/* Banner tiap halaman (placement jelajahi/peringkat/tulis/...): ganti
+   gambar header halaman, atau sisipkan satu kalau halaman itu belum punya. */
+function applyPageBanners(groups){
+  for(let placement in PAGE_BANNER_TARGETS){
+    let list=groups[placement];if(!Array.isArray(list)||!list.length)continue;
+    let b=list[0];let img=safeImgUrl(b.image_url);if(!img)continue;
+    let page=document.getElementById(PAGE_BANNER_TARGETS[placement]);if(!page)continue;
+    let cur=page.querySelector('.page-head-banner');
+    if(cur){cur.src=img;cur.alt=String(b.title||'');}
+    else{let h=page.querySelector('h2');if(!h)continue;h.insertAdjacentHTML('afterend','<img class="page-head-banner" src="'+escHtml(img)+'" alt="'+escHtml(String(b.title||''))+'">');}
+  }
+}
+/* Pengaturan situs dari CMS: latar (PC/ponsel) + teks yang bisa diubah. */
+async function loadSiteSettings(){
+  try{
+    let r=await fetch(API_BASE+"/settings");if(!r.ok)return;
+    let j=await r.json();let st=(j&&j.settings)||{};
+    siteSettings=st;
+    applySiteBackground(st);
+    document.querySelectorAll('[data-site-text]').forEach(el=>{
+      let k=el.getAttribute('data-site-text');
+      if(typeof st[k]==='string'&&st[k])el.textContent=st[k];
+    });
+  }catch(e){/* pengaturan gagal dimuat — situs pakai default */}
+}
+function applySiteBackground(st){
+  let el=document.getElementById('siteBgStyle');
+  let d=typeof st.bg_desktop==='string'?st.bg_desktop.trim():'';
+  let m=typeof st.bg_mobile==='string'?st.bg_mobile.trim():'';
+  if(!d&&!m){if(el)el.remove();document.body.classList.remove('site-bg');return;}
+  if(!el){el=document.createElement('style');el.id='siteBgStyle';document.head.appendChild(el);}
+  let img=u=>'url("'+String(u).replace(/["\\]/g,'')+'")';
+  el.textContent='@media(min-width:721px){body.site-bg{background-image:'+(d?img(d):'none')+';background-size:cover;background-position:center top;background-attachment:fixed}}@media(max-width:720px){body.site-bg{background-image:'+((m||d)?img(m||d):'none')+';background-size:cover;background-position:center top;background-attachment:fixed}}';
+  document.body.classList.add('site-bg');
 }
 async function loadSiteEvents(){
   try{
@@ -1068,5 +1129,5 @@ async function refreshVipSession(){if(!_sess||!_sess.token)return;if(location.se
    routeInitial jalan duluan, restore halaman terakhir (replaceRoute) akan
    menghapus query itu dan callback gagal diam-diam (tidak ada API, toast,
    atau penautan). */
-captureRef();let _gcb=handleGoogleCallback();routeInitial();calcRoyalty();refreshVipSession();_gcb.then(()=>{fetchNovels();if(currentAuthorId){loadMyContracts();loadCoinBalance();loadMyLists().then(()=>{renderAll();showLib('bookmark')})}});document.getElementById('banner')?.classList.add('is-loading');loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');initDraftAutosave();
+captureRef();let _gcb=handleGoogleCallback();routeInitial();calcRoyalty();refreshVipSession();_gcb.then(()=>{fetchNovels();if(currentAuthorId){loadMyContracts();loadCoinBalance();loadMyLists().then(()=>{renderAll();showLib('bookmark')})}});loadSiteSettings();document.getElementById('banner')?.classList.add('is-loading');loadSiteBanners();loadSiteEvents();renderDots();goBanner(0);startBanner();showLib('bookmark');initDraftAutosave();
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m){if(m.id==='writerModal')closeWriter();else if(m.id==='detailModal'||m.id==='readerModal')closeRouteModal(m.id);else closeModal(m.id)}}))

@@ -1458,6 +1458,7 @@ function mapBanner(b: Record<string, unknown>): Record<string, unknown> {
     btn2_target: (b.btn2_target as string) || "event",
     sort_order: (b.sort_order as number) || 0,
     is_active: b.is_active !== false,
+    placement: (b.placement as string) || "home",
   };
 }
 
@@ -5879,10 +5880,37 @@ async function handler(request: Request): Promise<Response> {
       request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
       parts[1] === "banners"
     ) {
+      /* placement: 'home' (default — carousel utama beranda), 'home-2'
+         (banner kedua di beranda), 'jelajahi', 'peringkat', ... atau
+         'all' (semua penempatan — situs ambil sekali lalu kelompokkan). */
+      const placement =
+        new URL(request.url).searchParams.get("placement") || "home";
+      const placeFilter = placement === "all"
+        ? ""
+        : "&placement=eq." + encodeURIComponent(placement);
       const rows = await sbJson(
-        "site_banners?select=*&is_active=eq.true&order=sort_order.asc&order=created_at.asc,id.asc",
+        "site_banners?select=*&is_active=eq.true" + placeFilter +
+          "&order=sort_order.asc&order=created_at.asc,id.asc",
       ) as Record<string, unknown>[];
       return json((rows || []).map(mapBanner), 200, origin);
+    }
+
+    /* ---- GET /api/settings ---- (publik: latar + teks situs dari CMS) */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "settings"
+    ) {
+      try {
+        const rows = await sbJson(
+          "site_settings?select=key,value&order=key.asc",
+        ) as Record<string, unknown>[];
+        const settings: Record<string, unknown> = {};
+        for (const r of rows || []) settings[String(r.key)] = r.value;
+        return json({ settings }, 200, origin);
+      } catch {
+        /* Tabel belum ada (sebelum migrasi) — situs pakai default. */
+        return json({ settings: {} }, 200, origin);
+      }
     }
 
     /* ---- GET /api/events ---- (publik, hanya yang aktif) */
