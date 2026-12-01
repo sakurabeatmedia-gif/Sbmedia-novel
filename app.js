@@ -958,7 +958,7 @@ function bannerSlideHTML(b){
 }
 async function loadSiteBanners(){
   try{
-    let r=await fetch(API_BASE+"/banners?placement=all");if(!r.ok)return;
+    let r=await fetch(API_BASE+"/banners?placement=all",{cache:"no-store"});if(!r.ok)return;
     let all=await r.json();if(!Array.isArray(all))return;
     let groups={};all.forEach(b=>{let pl=(b.placement||'home');(groups[pl]=groups[pl]||[]).push(b)});
     let list=groups['home']||[];
@@ -998,7 +998,7 @@ function applyPageBanners(groups){
 /* Pengaturan situs dari CMS: latar (PC/ponsel) + teks yang bisa diubah. */
 async function loadSiteSettings(){
   try{
-    let r=await fetch(API_BASE+"/settings");if(!r.ok)return;
+    let r=await fetch(API_BASE+"/settings",{cache:"no-store"});if(!r.ok)return;
     let j=await r.json();let st=(j&&j.settings)||{};
     siteSettings=st;
     applySiteBackground(st);

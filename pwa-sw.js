@@ -16,12 +16,14 @@ try {
   importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
 } catch (e) { /* Monetag gagal dimuat (mis. offline): PWA tetap jalan */ }
 
-/* v7 (2026-12-01): naikkan versi cache setiap kali shell berubah
-   (app.js/index.html) supaya semua browser — termasuk yang sudah
-   memasang SW lama — mengambil shell terbaru, bukan app.js basi
-   dari cache. Tanpa ini, perbaikan situs (mis. latar + teks +
-   banner kedua) tidak pernah sampai ke pengunjung lama. */
-const CACHE = 'nara-novel-v7';
+/* v8 (2026-12-01): SHELL JANGAN cache-first lagi. Terbukti di lapangan:
+   muat ulang di tab yang sama menyajikan shell basi (halaman lama
+   tanpa slot banner kedua / teks yang bisa diubah), sementara tab
+   baru tampil benar — jadi perubahan situs tidak bertahan setelah
+   reload. Mulai v8: shell + navigasi SELALU network dulu
+   (no-store, supaya tidak ada cache HTTP yang ikut basi), cache
+   hanya dipakai saat offline. */
+const CACHE = 'nara-novel-v8';
 const SHELL = [
   '/',
  '/style.css',
@@ -58,22 +60,18 @@ self.addEventListener('fetch', function (event) {
   // Jangan sentuh API / Supabase / pihak ketiga: langsung network.
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/functions/') === 0 || url.pathname.indexOf('/rest/') === 0) return;
-  if (req.mode === 'navigate') {
-    // Navigasi: network dulu, kalau offline baru pakai cache halaman utama.
-    event.respondWith(
-      fetch(req).catch(function () { return caches.match('/'); })
-    );
-    return;
-  }
-  if (SHELL.indexOf(url.pathname) !== -1) {
-    event.respondWith(
-      caches.match(req).then(function (hit) {
-        return hit || fetch(req).then(function (res) {
-          const copy = res.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
-          return res;
-        });
-      })
-    );
-  }
+  // Shell + navigasi: network dulu (no-store — jangan sampai cache
+  // HTTP maupun cache SW menyajikan shell basi setelah muat ulang),
+  // cache hanya sebagai cadangan saat offline.
+  event.respondWith(
+    fetch(req, { cache: 'no-store' }).then(function (res) {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req).then(function (hit) { return hit || caches.match('/'); });
+    })
+  );
 });
