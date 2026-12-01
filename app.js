@@ -76,11 +76,20 @@ async function loadMyStatusLabel(){if(myBadge||_myBadgeLoading||!currentUsername
    pusat lubang, r = radius lubang. Lubang BUKAN lingkaran terbesar yang
    muat (inscribed circle) — pusat cincin ternyata 15-29px di SELATAN
    pusat inscribed (VIP3/5/8/9/10) karena liontin bawah menjorok ke dalam
-   lubang; dipakai circle-fit tepi dalam cincin (R = p95; VIP7/8 = max)
-   supaya foto rapat ke cincin tanpa celah putih. Frame diposisikan
-   absolut terhadap .avatar-frame-wrap (ukurannya = avatar): width =
-   512/r * 100%, left/top menggeser pusat lubang tepat ke tengah avatar. */
-const VIP_FRAME_GEOMETRY={1:{cx:512,cy:538,r:284},2:{cx:513,cy:531,r:288},3:{cx:513,cy:540,r:272},4:{cx:513,cy:528,r:270},5:{cx:512,cy:534,r:271},6:{cx:512,cy:534,r:288},7:{cx:514,cy:510,r:226},8:{cx:512,cy:590,r:237},9:{cx:512,cy:559,r:256},10:{cx:511,cy:586,r:232}};
+   lubang; dipakai circle-fit tepi dalam cincin (R = p95; VIP7/8 = max).
+   PERBAIKAN v2-fix2 (2026-12-01): celah putih yang terlihat di situs
+   ternyata BUKAN celah geometri — tepi dalam cincin sudah cocok dengan r
+   lama (selisih 0-2px @1024, sub-pixel di 84px); penyebabnya border 4px
+   var(--card) di .profile-avatar yang tampil sebagai cincin putih di
+   antara gradien (38px) dan cincin (42px). Border itu kini dihapus
+   khusus avatar berbingkai di style.css (:has(> .avatar-frame)), dan r
+   di-tuck +2px dari radius cincin penuh (R_full) supaya avatar masuk
+   sedikit DI BAWAH tepi dalam cincin: r = R_full + 2. Teruji komposit
+   1024 + render 84px/64px: 0 celah putih, 0 bocor (magenta di luar
+   tepi luar cincin). Frame diposisikan absolut terhadap
+   .avatar-frame-wrap (ukurannya = avatar): width = 512/r * 100%,
+   left/top menggeser pusat lubang tepat ke tengah avatar. */
+const VIP_FRAME_GEOMETRY={1:{cx:512,cy:538,r:287},2:{cx:513,cy:531,r:291},3:{cx:513,cy:540,r:276},4:{cx:513,cy:528,r:273},5:{cx:512,cy:534,r:274},6:{cx:512,cy:534,r:291},7:{cx:514,cy:510,r:227},8:{cx:512,cy:590,r:239},9:{cx:512,cy:559,r:258},10:{cx:511,cy:586,r:234}};
 function vipFrameGeom(level){let g=VIP_FRAME_GEOMETRY[level];if(!g)return null;let s=512/g.r;return{width:(s*100)+'%',height:(s*100)+'%',left:(50-(g.cx/1024)*s*100)+'%',top:(50-(g.cy/1024)*s*100)+'%'}};
 function vipFrameStyleAttr(level){let g=vipFrameGeom(level);return g?(' style="width:'+g.width+';height:'+g.height+';left:'+g.left+';top:'+g.top+'"'):''}
 function vipFrameLevel(){let v=0;try{v=parseInt(localStorage.getItem("nara_vip_frame")||"0",10)||0}catch(e){}if(typeof _sess!=="undefined"&&_sess&&_sess.vip_level)v=parseInt(_sess.vip_level,10)||v;return (v>=1&&v<=10)?v:0}
@@ -88,7 +97,7 @@ function vipFrameURL(level){return (level>=1&&level<=10)?("https://omjfsrkzhmmfw
 function applyAvatarFrame(wrap,level){if(!wrap)return;let old=wrap.querySelector(":scope > .avatar-frame");if(old)old.remove();if(level>=1&&level<=10){let img=document.createElement("img");img.className="avatar-frame";img.src=vipFrameURL(level);img.alt="Bingkai VIP "+level;let g=vipFrameGeom(level);if(g){img.style.width=g.width;img.style.height=g.height;img.style.left=g.left;img.style.top=g.top}wrap.appendChild(img)}}
 function wrapAvatarFrame(av){let pa=av?av.closest(".profile-avatar"):null;if(!pa)return null;if(pa.parentElement&&pa.parentElement.classList.contains("avatar-frame-wrap"))return pa.parentElement;let w=document.createElement("div");w.className="avatar-frame-wrap";pa.parentNode.insertBefore(w,pa);w.appendChild(pa);return w}
 function setVipFrame(level){try{localStorage.setItem("nara_vip_frame",String(level||0))}catch(e){}renderAccStats();toast(level?("Bingkai VIP "+level+" dipilih (preview)."):("Bingkai dilepas."))}
-function renderVipFramePicker(){let box=document.getElementById("vipFramePicker");if(!box){let pa=document.querySelector("#akunUser .profile-actions");if(!pa)return;box=document.createElement("div");box.id="vipFramePicker";box.className="acc-sec";pa.after(box)}let cur=vipFrameLevel();let init=escHtml(((currentUser||"?").trim().charAt(0)||"?").toUpperCase());let cells="";for(let i=1;i<=10;i++){cells+='<button type="button" class="vip-frame-opt'+(cur===i?" on":"")+'" onclick="setVipFrame('+i+')"><span class="avatar-frame-wrap"><span class="profile-avatar">'+init+'</span><img class="avatar-frame" src="'+vipFrameURL(i)+'" alt="VIP '+i+'"'+vipFrameStyleAttr(i)+'></span><br>VIP '+i+'</button>'}cells+='<button type="button" class="vip-frame-opt'+(cur===0?" on":"")+'" onclick="setVipFrame(0)"><span class="avatar-frame-wrap"><span class="profile-avatar">'+init+'</span></span><br>Tanpa border</button>';box.innerHTML='<div class="acc-sec-head"><h3>Bingkai Avatar VIP</h3><span class="tag">Preview</span></div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Pilih bingkai untuk preview di avatar kamu. Ini tampilan preview — penetapan VIP permanen di akun diatur admin.</p><div class="vip-frame-grid">'+cells+'</div>'}
+function renderVipFramePicker(){let box=document.getElementById("vipFramePicker");if(!box){let pa=document.querySelector("#akunUser .profile-actions");if(!pa)return;box=document.createElement("div");box.id="vipFramePicker";box.className="acc-sec";pa.after(box)}let cur=vipFrameLevel();let init=escHtml(((currentUser||"?").trim().charAt(0)||"?").toUpperCase());let cells="";for(let i=1;i<=10;i++){cells+='<button type="button" class="vip-frame-opt'+(cur===i?" on":"")+'" onclick="setVipFrame('+i+')"><span class="avatar-frame-wrap"><span class="profile-avatar">'+init+'</span><img class="avatar-frame" src="'+vipFrameURL(i)+'" alt="VIP '+i+'"'+vipFrameStyleAttr(i)+'></span><span class="vip-frame-label">VIP '+i+'</span></button>'}cells+='<button type="button" class="vip-frame-opt'+(cur===0?" on":"")+'" onclick="setVipFrame(0)"><span class="avatar-frame-wrap"><span class="profile-avatar">'+init+'</span></span><span class="vip-frame-label">Tanpa border</span></button>';box.innerHTML='<div class="acc-sec-head"><h3>Bingkai Avatar VIP</h3><span class="tag">Preview</span></div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Pilih bingkai untuk preview di avatar kamu. Ini tampilan preview — penetapan VIP permanen di akun diatur admin.</p><div class="vip-frame-grid">'+cells+'</div>'}
 function renderAccStats(){let av=document.getElementById('accAvatar');if(!av)return;let avUrl=safeImgUrl(currentAvatar);if(avUrl){av.innerHTML='<img src="'+avUrl+'" alt="">'}else{av.textContent=(currentUser||'?').trim().charAt(0).toUpperCase()}applyAvatarFrame(wrapAvatarFrame(av),vipFrameLevel());renderVipFramePicker();let bn=document.getElementById('accBanner');if(bn){let bnUrl=safeImgUrl(currentBanner);bn.style.backgroundImage=bnUrl?'url("'+bnUrl+'")':''}document.getElementById('accNamaDisplay').textContent=currentUser||'—';document.getElementById('accUsername').textContent=currentUsername||slugUsername(currentUser);let bt=document.getElementById('accBioText');if(bt)bt.textContent=currentBio||'Belum ada bio.';let totBab=0,totBaca=0;userNovels.forEach(n=>{totBab+=n.chapters||0;totBaca+=n.views||0});document.getElementById('accStatNovel').textContent=userNovels.length;document.getElementById('accStatBab').textContent=totBab;document.getElementById('accStatBaca').textContent=totBaca;loadMyStatusLabel()}
 function renderDashboard(){renderContinuePage();renderBookmarkPage();renderHistoryPage();renderMenuBadges()}
 function renderContinuePage(){let box=document.getElementById('lanjutkanList');if(!box)return;let prog={};try{prog=JSON.parse(localStorage.getItem("nara_progress")||"{}")}catch(e){}let items=Object.keys(prog).map(id=>{let v=prog[id];let ci=typeof v==="number"?v:(v&&typeof v.ci==="number"?v.ci:null);return{n:allNovels().find(x=>x.id===id),ci:ci}}).filter(x=>x.n&&x.ci!==null);if(!items.length){box.innerHTML='<p style="color:var(--muted)">Belum ada bacaan. Buka novel dan mulai membaca.</p>';return}box.innerHTML=items.map(x=>'<div class="dash-row">'+coverHTML(x.n,"rank")+'<div class="dash-info"><b>'+escHtml(x.n.title)+'</b><div class="dash-meta">Bab '+(x.ci+1)+' dari '+(x.n.chapters||0)+' • '+escHtml(x.n.author)+'</div></div><button class="btn btn-p" onclick="continueReading(\''+x.n.id+'\')">Lanjutkan</button></div>').join('')}
@@ -597,11 +606,13 @@ function routeInitial(){
     else if(p==='/'){replaceRoute('/beranda');renderRoute('/beranda');return;}
   }
   let segs=p.split('/').filter(Boolean);
-  if((segs[0]==='novel'||segs[0]==='baca')&&!novelsLoaded){
-    // Detail/reader butuh daftar novel: render setelah data termuat.
-    fetchNovels().then(()=>{saveLastRoute(p);renderRoute(p);});
-    return;
-  }
+  /* Tautan dalam (/novel/:id, /baca/:id/:n) dirender LANGSUNG tanpa
+     menunggu daftar 30 novel selesai dimuat: openDetail dan cabang
+     /baca di renderRoute sudah mengambil novel itu dari server bila
+     tidak ada di daftar. Menunggu fetchNovels dulu membuat halaman
+     sempat tampil sebagai Beranda (kosong) selama beberapa detik —
+     di koneksi lambat pengguna menyangka refresh mengembalikan ke
+     Beranda. Daftar 30 novel tetap dimuat di latar oleh rantai init. */
   /* Saat callback OAuth menunggu, jangan timpa halaman terakhir yang
      tersimpan dengan '/' — halaman terakhir dipulihkan lagi setelah callback. */
   if(!oauthPending||p!=='/')saveLastRoute(p);

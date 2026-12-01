@@ -88,7 +88,7 @@ footer{border-top:1px solid var(--line);padding:28px 18px;background:#fff}body.d
 
 /* ===== Perbaikan UX 2026-12-01: reader baru + bug terlihat ===== */
 /* Modal stacking: login harus selalu di atas detail/reader dan bisa diklik */
-#loginModal,#installModal{z-index:300}
+#loginModal,#installModal,#unlockModal{z-index:300}
 #detailModal{z-index:110}
 #readerModal{z-index:120}
 #editNovelModal,#chaptersModal,#writerModal,#editProfileModal{z-index:130}
@@ -322,15 +322,42 @@ body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat c
 
 /* Bingkai avatar VIP v2 (aset di Supabase Storage, bukan SVG/CSS).
    Ukuran/posisi .avatar-frame di-set inline per level oleh JS
-   (vipFrameGeom di app.js) — JANGAN pakai satu inset/ukuran untuk semua. */
+   (vipFrameGeom di app.js) — JANGAN pakai satu inset/ukuran untuk semua.
+   JANGAN pasang overflow:hidden di .avatar-frame-wrap — mahkota, sayap,
+   dan liontin frame memang menjorok keluar avatar (sampai 58px ke atas
+   dan 48px ke bawah pada avatar 84px); yang diberi ruang adalah teks di
+   sekitarnya, bukan frame yang dipotong.
+   Perbaikan v2-fix2 (2026-12-01): (1) cincin putih = border 4px
+   var(--card) .profile-avatar, dihapus khusus avatar berbingkai;
+   (2) ornamen bawah menimpa nama/label — nama + label diberi jarak. */
 .avatar-frame-wrap{position:relative;display:inline-flex;flex-shrink:0}
 .avatar-frame{position:absolute;pointer-events:none;object-fit:contain;z-index:3}
+/* Avatar berbingkai: hapus border putih .profile-avatar (4px; 3px di
+   pemilih). Border itu tampil sebagai cincin putih di antara gradien
+   (jari-jari 38px) dan cincin emas (42px) karena lubang frame
+   dikalibrasi ke tepi LUAR avatar. Tanpa border, gradien/foto mengisi
+   penuh lingkaran sampai tepat di bawah tepi dalam cincin. Tanpa frame,
+   border tetap ada seperti semula. */
+.avatar-frame-wrap:has(> .avatar-frame) .profile-avatar{border-width:0}
+/* Nama di bawah avatar berbingkai (halaman Akun + halaman penulis):
+   ornamen bawah frame menjorok 22-48px (maks. VIP7) di bawah avatar —
+   nama lama (margin-top 10px) tertutup liontin. Hanya saat berbingkai,
+   nama digeser ke 54px; tanpa frame jarak tetap 10px. */
+.profile-head:has(.avatar-frame-wrap > .avatar-frame) .profile-name{margin-top:54px}
 .vip-frame-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
 @media(max-width:720px){.vip-frame-grid{grid-template-columns:repeat(3,1fr)}}
-.vip-frame-opt{border:2px solid var(--line);border-radius:14px;padding:10px 4px 8px;background:var(--card);cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:var(--text)}
+.vip-frame-opt{border:2px solid var(--line);border-radius:14px;padding:48px 4px 8px;background:var(--card);cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:var(--text)}
 .vip-frame-opt.on{border-color:var(--purple);box-shadow:0 0 0 3px #ede9fe}
 .vip-frame-opt .avatar-frame-wrap{width:64px;height:64px}
 .vip-frame-opt .profile-avatar{width:64px;height:64px;font-size:26px;border-width:3px}
+.vip-frame-opt .vip-frame-label{display:block;margin-top:6px;position:relative;z-index:4}
+/* Kartu pemilih: mahkota/sayap menjorok sampai 44px (maks. VIP10) ke
+   ATAS avatar 64px — padding-top 48px menampungnya di dalam kartu
+   supaya tidak menimpa deskripsi di atas grid / label baris atas.
+   Label "VIP n": ornamen bawah menjorok sampai 37px (maks. VIP7) ke
+   bawah avatar — label kartu berbingkai digeser ke 40px supaya selalu
+   di bawah ornamen; kartu "Tanpa border" tetap rapat (6px). */
+.vip-frame-opt:has(.avatar-frame) .vip-frame-label{margin-top:40px}
 
 /* ===== Novel premium (v=20261201w) ===== */
 .premium-badge{background:#fef3c7!important;color:#92400e!important;border:1px solid #f59e0b}
