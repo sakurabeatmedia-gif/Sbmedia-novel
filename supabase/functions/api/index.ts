@@ -55,6 +55,7 @@
      GET  /api/contracts/mine         daftar pengajuan kontrak user (butuh sesi)
      POST /api/contracts/apply        ajukan kontrak untuk novel sendiri (butuh sesi)
      POST /api/contracts/:id/cancel   batalkan pengajuan yang masih ditinjau (butuh sesi)
+     GET  /api/earnings              penghasilan royalti penulis (butuh sesi; hanya bila ≥1 kontrak approved)
      GET  /api/coins/balance          saldo koin user (butuh sesi; 1 koin = Rp100)
      GET  /api/coins/history          riwayat koin / ledger (butuh sesi)
      GET  /api/missions               status misi harian hari ini (butuh sesi)
@@ -4223,6 +4224,124 @@ async function handler(request: Request): Promise<Response> {
         );
       }
       return json(rows || [], 200, origin);
+    }
+
+    /* ---- GET /api/earnings ----
+       Penghasilan royalti penulis. HANYA BACA.
+       Penghasilan adalah saldo TERPISAH dari dompet koin utama
+       (coin_wallets): angka di sini berasal dari ledger
+       author_royalties (migrasi premium) dan TIDAK PERNAH
+       dibaca dari / ditulis ke coin_wallets — royalti tidak
+       bisa dipakai membaca / membuka bab, hanya bisa ditarik
+       (penarikan manual; form penarikan tidak ada di sini).
+       Gate: hanya terbuka bila akun punya ≥1 kontrak berstatus
+       'approved' (tanda tangan kontrak = level AKUN, bukan per
+       novel — satu kontrak approved membuka penghasilan untuk
+       semua novelnya). Tanpa kontrak approved -> {has_contract:
+       false} tanpa angka apa pun. Hanya milik sesi sendiri
+       yang dikembalikan (filter author_id sesi). */
+    if (
+      request.method === "GET" && parts.length === 2 && parts[0] === "api" &&
+      parts[1] === "earnings"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      let apps: Record<string, unknown>[];
+      try {
+        apps = await sbServiceJson(
+          "contract_applications?select=id&author_id=eq." +
+            encodeURIComponent(session.author_id) +
+            "&status=eq.approved&limit=1",
+        ) as Record<string, unknown>[];
+      } catch (_e) {
+        return json(
+          {
+            error:
+              "Fitur kontrak belum aktif. Jalankan migrasi supabase-migration-2026-12-01-contracts.sql dulu.",
+          },
+          503,
+          origin,
+        );
+      }
+      if (!apps || !apps.length) {
+        return json({ has_contract: false }, 200, origin);
+      }
+      let rows: Record<string, unknown>[];
+      try {
+        rows = await sbServiceJson(
+          "author_royalties?select=id,novel_id,chapter_number,coins_spent,author_share,source,created_at&author_id=eq." +
+            encodeURIComponent(session.author_id) +
+            "&order=created_at.desc&limit=1000",
+        ) as Record<string, unknown>[];
+      } catch (_e) {
+        return json(
+          {
+            error:
+              "Fitur penghasilan belum aktif. Jalankan migrasi supabase-migration-2026-12-01-premium.sql dulu.",
+          },
+          503,
+          origin,
+        );
+      }
+      rows = rows || [];
+      const novelIds = [...new Set(rows.map((r) => String(r.novel_id)))];
+      const titles: Record<string, string> = {};
+      if (novelIds.length) {
+        try {
+          const nRows = await sbServiceJson(
+            "novels?select=id,title&id=in.(" + novelIds.join(",") + ")",
+          ) as Record<string, unknown>[];
+          (nRows || []).forEach((n) => {
+            titles[String(n.id)] = String(n.title || "");
+          });
+        } catch (_e) {
+          /* Judul gagal dimuat — rincian tetap jalan dengan id. */
+        }
+      }
+      let earningsCoins = 0;
+      const byNovelMap = new Map<
+        string,
+        { novel_id: string; title: string; coins: number; unlocks: number }
+      >();
+      for (const r of rows) {
+        const share = Number(r.author_share) || 0;
+        const nid = String(r.novel_id);
+        earningsCoins += share;
+        const entry = byNovelMap.get(nid) ||
+          { novel_id: nid, title: titles[nid] || "", coins: 0, unlocks: 0 };
+        entry.coins += share;
+        entry.unlocks += 1;
+        byNovelMap.set(nid, entry);
+      }
+      const by_novel = [...byNovelMap.values()]
+        .map((e) => ({
+          novel_id: e.novel_id,
+          title: e.title,
+          coins: Math.round(e.coins * 100) / 100,
+          rp: Math.round(e.coins * COIN_VALUE_RP),
+          unlocks: e.unlocks,
+        }))
+        .sort((a, b) => b.coins - a.coins);
+      const history = rows.slice(0, 50).map((r) => ({
+        id: String(r.id),
+        novel_id: String(r.novel_id),
+        title: titles[String(r.novel_id)] || "",
+        chapter_number: Number(r.chapter_number) || 0,
+        coins_spent: Number(r.coins_spent) || 0,
+        author_share: Number(r.author_share) || 0,
+        created_at: String(r.created_at || ""),
+      }));
+      return json(
+        {
+          has_contract: true,
+          earnings_coins: Math.round(earningsCoins * 100) / 100,
+          earnings_rp: Math.round(earningsCoins * COIN_VALUE_RP),
+          by_novel,
+          history,
+        },
+        200,
+        origin,
+      );
     }
 
     /* ---- POST /api/contracts/apply ----
