@@ -1226,6 +1226,51 @@ async function adminAuthorId(authorId: string): Promise<string | null> {
   return e && e === ADMIN_EMAIL ? authorId : null;
 }
 
+/* ---------- Blokir penulis (CMS) ----------
+   Kolom authors.is_banned (migrasi supabase-migration-2026-12-01-
+   author-ban.sql) diisi CMS saat admin memblokir penulis.
+   Kembalikan respons 403 bila penulis diblokir, null bila boleh
+   lanjut. Dipanggil SETELAH requireAuth() di tiap handler aksi
+   tulis sebagai penulis — JANGAN di dalam requireAuth() (akan
+   ikut memblokir GET /api/auth/me dan semua pembacaan).
+   - Admin (email == ADMIN_EMAIL) tidak pernah diblokir: tidak
+     ada handler admin yang lewat sini, dan admin harus tetap
+     bisa mengelola meski akunnya sendiri sempat ditandai.
+   - Akun tidak ditemukan (sudah dihapus) -> fail-open (null):
+     alur lain tidak boleh rusak karenanya.
+   - Bila kolom belum ada (migrasi belum dijalankan) atau
+     service key belum di-set -> fail-open (null), jadi deploy
+     Edge sebelum migrasi tidak mematikan semua aksi tulis.
+   CATATAN: is_banned TIDAK ada di daftar kolom SELECT anon
+   (migrasi keamanan 2026-12-01 membatasi anon ke kolom aman),
+   jadi dibaca lewat service-role (sbServiceJson) seperti
+   readAuthorAuthRow() — bukan lewat sbJson/anon. Nilai ini
+   tidak pernah dikembalikan ke klien. */
+async function requireNotBanned(
+  session: Session,
+  origin: string,
+): Promise<Response | null> {
+  // Admin tidak ikut diblokir.
+  try {
+    if (await adminAuthorId(session.author_id)) return null;
+  } catch (_e) { /* lanjut ke cek ban */ }
+  if (!SUPABASE_SERVICE_ROLE_KEY) return null;
+  try {
+    const rows = await sbServiceJson(
+      "authors?select=is_banned&id=eq." +
+        encodeURIComponent(session.author_id),
+    ) as Record<string, unknown>[];
+    const row = rows && rows[0] ? rows[0] : null;
+    if (!row) return null;
+    if (row.is_banned === true) {
+      return forbidden(origin, "Akun penulis diblokir.");
+    }
+    return null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 /* ---------- Status/lencana pengguna — SATU sumber kebenaran ----------
    "Penulis Nara" HANYA untuk penulis yang sudah MENJALIN KONTRAK
    (pengajuan kontrak berstatus 'approved' di contract_applications).
@@ -2511,6 +2556,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const novelId = decodeURIComponent(parts[2]);
       const meta = await novelMeta(novelId);
       if (!meta) {
@@ -2780,6 +2827,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !body.title || !body.synopsis) {
         return badRequest(
@@ -2931,6 +2980,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const novelId = decodeURIComponent(parts[2]);
       const body = await readJsonBody(request);
       if (!body) {
@@ -3071,6 +3122,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const novelId = decodeURIComponent(parts[2]);
       const rows = await sbJson(
         "novels?id=eq." + encodeURIComponent(novelId),
@@ -3106,6 +3159,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !body.novel_id || !body.title || !body.content) {
         return badRequest(
@@ -3178,6 +3233,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const chapterId = decodeURIComponent(parts[2]);
       const body = await readJsonBody(request);
       if (!body) {
@@ -3233,6 +3290,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const chapterId = decodeURIComponent(parts[2]);
       const chRows = await sbJson(
         "chapters?id=eq." + encodeURIComponent(chapterId),
@@ -3270,6 +3329,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       let form: FormData;
       try {
         form = await request.formData();
@@ -3334,6 +3395,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !body.novel_id || !body.comment) {
         return badRequest(origin, "Ulasan dan novel wajib diisi.");
@@ -4079,6 +4142,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const commentId = decodeURIComponent(parts[2]);
       const res = await tryRpc("toggle_comment_like", {
         p_token_hash: session.token_hash,
@@ -4109,6 +4174,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !body.novel_id || !body.content) {
         return badRequest(
@@ -4326,6 +4393,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body) return badRequest(origin, "Body tidak valid.");
       const saved = await tryRpc("save_draft", {
@@ -4357,6 +4426,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const draftId = decodeURIComponent(parts[2]);
       const done = await tryRpc("delete_draft", {
         p_token_hash: session.token_hash,
@@ -4528,6 +4599,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !body.novel_id) {
         return badRequest(origin, "novel_id wajib diisi.");
@@ -4985,6 +5058,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       const text = body && typeof body.body === "string"
         ? body.body.trim()
@@ -5369,6 +5444,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body) {
         return badRequest(origin, "Body tidak valid.");
@@ -5491,6 +5568,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       const levelRaw = body ? body.level : undefined;
       const level = typeof levelRaw === "number"
@@ -5544,6 +5623,8 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
+      const banned = await requireNotBanned(session, origin);
+      if (banned) return banned;
       const body = await readJsonBody(request);
       if (!body || !isValidPassword(body.new_password)) {
         return badRequest(
