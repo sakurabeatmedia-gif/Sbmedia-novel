@@ -167,10 +167,14 @@ const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 /* Service-role key disuntikkan OTOMATIS oleh Supabase ke setiap
    Edge Function (bersama SUPABASE_URL/SUPABASE_ANON_KEY).
-   Dipakai HANYA untuk membaca hash kata sandi saat login/ganti
-   kata sandi (lihat sbServiceJson) — operasi lain tetap anon
-   key + RLS. JANGAN pernah mengirim service-role key ke klien
-   atau menampilkannya di log/respons. */
+   Dipakai HANYA di dalam Edge (lihat sbServiceJson): baca hash
+   kata sandi saat login/ganti kata sandi, lencana status, dan
+   — sejak fitur suspend 2026-12-01 — membaca novel/bab MILIK
+   PEMILIK SENDIRI yang draf / ditangguhkan (RLS baca anon tidak
+   melihatnya; kepemilikan tetap dicek di kode sebelum apa pun
+   dikembalikan). Operasi lain tetap anon key + RLS. JANGAN
+   pernah mengirim service-role key ke klien atau
+   menampilkannya di log/respons. */
 const SUPABASE_SERVICE_ROLE_KEY =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 /* Nilai koin FINAL (perintah pemilik, 2026-12-01): 1 koin =
@@ -295,7 +299,16 @@ async function sbJson(path: string, options?: RequestInit): Promise<unknown> {
    pengguna (computeUserBadges) dari tabel privat contract_applications
    dan reading_progress yang TIDAK punya kebijakan anon (RLS aktif
    tanpa policy = anon tidak melihat apa-apa) — yang keluar ke klien
-   HANYA label hasil agregasi, tidak pernah baris mentahnya. */
+   HANYA label hasil agregasi, tidak pernah baris mentahnya;
+   (3) sejak fitur suspend 2026-12-01, membaca novel/bab milik
+   pemilik sendiri yang draf / ditangguhkan (GET ?mine=1, detail
+   novel varian pemilik, daftar/baca bab bila pemilik, dan fetch
+   kepemilikan di PATCH/DELETE novel & bab + pricing) — RLS baca
+   anon tidak melihat baris itu, jadi tanpa ini pemilik terkunci
+   dari karyanya sendiri; kepemilikan (isNovelOwner / novelVisible
+   / author_id sesi vs baris DB) tetap diperiksa di kode Edge
+   sebelum apa pun dikembalikan, dan jalur PUBLIK tidak pernah
+   memakai service-role (tetap anon + filter status approved). */
 function sbServiceFetch(
   path: string,
   options?: RequestInit,
@@ -347,9 +360,16 @@ async function sbPage(
   offset: number,
   wantCount: boolean,
   limit = 1000,
+  useService = false,
 ): Promise<{ rows: Record<string, unknown>[]; total: number | null }> {
   const sep = path.includes("?") ? "&" : "?";
-  const res = await sbFetch(
+  // useService = baca lewat service-role (melewati RLS): hanya
+  // untuk daftar milik sendiri (?mine=1) — RLS baca anon tidak
+  // melihat novel draf / ditangguhkan, jadi pemilik akan
+  // kehilangan karyanya sendiri dari halaman Karya. Query-nya
+  // tetap dibatasi author_id sesi, dan jalur publik tidak
+  // pernah memakai ini.
+  const res = await (useService ? sbServiceFetch : sbFetch)(
     path + sep + "limit=" + limit + "&offset=" + offset,
     wantCount ? { headers: { Prefer: "count=exact" } } : undefined,
   );
@@ -1593,9 +1613,10 @@ function isChapterLocked(
    belum ada (pra-migrasi) — pemanggil harus fail-closed. */
 async function fetchChapterPrices(
   novelId: string,
+  useService = false,
 ): Promise<Map<number, number> | null> {
   try {
-    const rows = await sbJson(
+    const rows = await (useService ? sbServiceJson : sbJson)(
       "chapters?select=chapter_number,coin_price&novel_id=eq." +
         encodeURIComponent(novelId) + "&order=chapter_number.asc",
     ) as Record<string, unknown>[];
@@ -1869,7 +1890,10 @@ async function handler(request: Request): Promise<Response> {
         base += "&or=(title.ilike.*" + enc +
           "*,author_name.ilike.*" + enc + "*)";
       }
-      const page = await sbPage(base, offset, true, limit);
+      // ?mine=1 dibaca lewat service-role (melewati RLS baca
+      // anon yang tidak melihat draf / ditangguhkan) — query
+      // tetap dibatasi author_id sesi di atas.
+      const page = await sbPage(base, offset, true, limit, mine && !!listSession);
       let novels = page.rows as NovelRow[];
       const total = page.total;
       const pageRows = page.rows.length;
@@ -1967,6 +1991,7 @@ async function handler(request: Request): Promise<Response> {
       // Embed reviews dengan author_id hanya bisa setelah
       // migrasi fitur; pra-migrasi jatuh ke versi tanpa
       // author_id (ulasan tetap tampil).
+      const detailSession = await requireAuth(request).catch(() => null);
       let rows: NovelRow[];
       try {
         rows = await sbJson(
@@ -1981,11 +2006,38 @@ async function handler(request: Request): Promise<Response> {
             encodeURIComponent(id),
         ) as NovelRow[];
       }
+      // Novel draf / ditangguhkan tidak lolos RLS baca anon:
+      // bila pemanggil login dan (anon tidak melihat barisnya
+      // ATAU pemanggil adalah pemiliknya), baca ulang lewat
+      // service-role — supaya pemilik tetap melihat novelnya
+      // dan bab-babnya yang ditangguhkan di kelola bab.
+      // novelVisible() di bawah tetap memastikan hanya pemilik
+      // yang boleh melihatnya; jalur publik tidak berubah.
+      if (detailSession) {
+        const anonIsOwner = !!rows.length &&
+          isNovelOwner(rows[0], detailSession);
+        if (!rows.length || anonIsOwner) {
+          try {
+            rows = await sbServiceJson(
+              "novels?select=*," + chSelect +
+                ",reviews(id,author_id,reviewer_name,rating,comment,created_at)&id=eq." +
+                encodeURIComponent(id),
+            ) as NovelRow[];
+          } catch (_e) {
+            try {
+              rows = await sbServiceJson(
+                "novels?select=*," + chSelect +
+                  ",reviews(id,reviewer_name,rating,comment,created_at)&id=eq." +
+                  encodeURIComponent(id),
+              ) as NovelRow[];
+            } catch (_e2) { /* pertahankan hasil anon */ }
+          }
+        }
+      }
       if (!rows || !rows.length) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
       attachUsernames(rows, await authorUsernameMap());
-      const detailSession = await requireAuth(request).catch(() => null);
       if (!novelVisible(rows[0], detailSession)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
@@ -2118,28 +2170,42 @@ async function handler(request: Request): Promise<Response> {
        Kolom publish_at baru ada setelah migrasi fitur —
        pra-migrasi jatuh ke select tanpa kolom itu. Kolom
        is_premium ikut dibaca di sini (fallback berlapis bila
-       migrasi premium belum jalan). */
-    async function novelMeta(id: string): Promise<NovelRow | null> {
-      let rows: NovelRow[];
-      try {
-        rows = await sbJson(
-          "novels?select=id,author_id,status,publish_at,is_premium&id=eq." +
-            encodeURIComponent(id),
-        ) as NovelRow[];
-      } catch (_e) {
+       migrasi premium belum jalan). Bila pemanggil sudah login
+       (session) dan anon tidak melihat barisnya (novel draf /
+       ditangguhkan tidak lolos RLS baca anon), dibaca ulang
+       lewat service-role — kepemilikan TETAP diperiksa pemanggil
+       (novelVisible / isNovelOwner) sebelum apa pun
+       dikembalikan ke klien, jadi non-pemilik tetap 404. */
+    async function novelMeta(
+      id: string,
+      session: Session | null = null,
+    ): Promise<NovelRow | null> {
+      const selects = [
+        "id,author_id,status,publish_at,is_premium",
+        "id,author_id,status,publish_at",
+        "id,author_id,status",
+      ];
+      for (const sel of selects) {
         try {
-          rows = await sbJson(
-            "novels?select=id,author_id,status,publish_at&id=eq." +
+          const rows = await sbJson(
+            "novels?select=" + sel + "&id=eq." +
               encodeURIComponent(id),
           ) as NovelRow[];
-        } catch (_e2) {
-          rows = await sbJson(
-            "novels?select=id,author_id,status&id=eq." +
-              encodeURIComponent(id),
-          ) as NovelRow[];
+          if (rows && rows[0]) return rows[0];
+        } catch (_e) { /* coba select berikutnya */ }
+      }
+      if (session) {
+        for (const sel of selects) {
+          try {
+            const rows = await sbServiceJson(
+              "novels?select=" + sel + "&id=eq." +
+                encodeURIComponent(id),
+            ) as NovelRow[];
+            if (rows && rows[0]) return rows[0];
+          } catch (_e) { /* coba select berikutnya */ }
         }
       }
-      return rows && rows[0] ? rows[0] : null;
+      return null;
     }
 
     /* ============================================================
@@ -2160,23 +2226,26 @@ async function handler(request: Request): Promise<Response> {
       parts[1] === "novels" && parts[3] === "chapters"
     ) {
       const novelId = decodeURIComponent(parts[2]);
-      const meta = await novelMeta(novelId);
+      const session = await requireAuth(request).catch(() => null);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const session = await requireAuth(request).catch(() => null);
       if (!novelVisible(meta, session)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
       const isPremium = !!meta.is_premium;
       const isOwner = isNovelOwner(meta, session);
-      const chRows = await sbJson(
+      // Pemilik melihat semua babnya (termasuk yang ditangguhkan)
+      // lewat service-role; publik tetap anon + status approved.
+      const chRows = await (isOwner ? sbServiceJson : sbJson)(
         "chapters?select=id,chapter_number,title&novel_id=eq." +
           encodeURIComponent(novelId) +
-          "&status=eq.approved&order=chapter_number.asc",
+          (isOwner ? "" : "&status=eq.approved") +
+          "&order=chapter_number.asc",
       ) as ChapterRow[];
       const prices = isPremium
-        ? await fetchChapterPrices(novelId)
+        ? await fetchChapterPrices(novelId, isOwner)
         : new Map<number, number>();
       const unlocked = (!isOwner && session)
         ? await fetchUnlockedNumbers(novelId, session.author_id)
@@ -2225,30 +2294,35 @@ async function handler(request: Request): Promise<Response> {
       if (chapterNum < 1) {
         return json({ error: "Bab tidak ditemukan." }, 404, origin);
       }
-      const meta = await novelMeta(novelId);
+      const session = await requireAuth(request).catch(() => null);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const session = await requireAuth(request).catch(() => null);
       if (!novelVisible(meta, session)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
       const isPremium = !!meta.is_premium;
       const isOwner = isNovelOwner(meta, session);
+      // Pemilik membaca babnya sendiri (termasuk yang
+      // ditangguhkan) lewat service-role; publik tetap anon +
+      // status approved.
+      const chFetch = isOwner ? sbServiceJson : sbJson;
+      const chStatus = isOwner ? "" : "&status=eq.approved";
       // coin_price ikut dibaca; fallback tanpa kolom itu bila
       // migrasi premium belum jalan (harga dianggap 0).
       let cRows: ChapterRow[];
       try {
-        cRows = await sbJson(
+        cRows = await chFetch(
           "chapters?select=id,chapter_number,title,content,coin_price&novel_id=eq." +
             encodeURIComponent(novelId) + "&chapter_number=eq." +
-            chapterNum + "&status=eq.approved",
+            chapterNum + chStatus,
         ) as ChapterRow[];
       } catch (_e) {
-        cRows = await sbJson(
+        cRows = await chFetch(
           "chapters?select=id,chapter_number,title,content&novel_id=eq." +
             encodeURIComponent(novelId) + "&chapter_number=eq." +
-            chapterNum + "&status=eq.approved",
+            chapterNum + chStatus,
         ) as ChapterRow[];
       }
       if (!cRows || !cRows.length) {
@@ -2312,7 +2386,7 @@ async function handler(request: Request): Promise<Response> {
       }
       const novelId = decodeURIComponent(parts[2]);
       const chapterRef = decodeURIComponent(parts[4]);
-      const meta = await novelMeta(novelId);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
@@ -2494,7 +2568,7 @@ async function handler(request: Request): Promise<Response> {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
       const novelId = decodeURIComponent(parts[2]);
-      const meta = await novelMeta(novelId);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
@@ -2521,7 +2595,7 @@ async function handler(request: Request): Promise<Response> {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
       const novelId = decodeURIComponent(parts[2]);
-      const meta = await novelMeta(novelId);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
@@ -2531,7 +2605,9 @@ async function handler(request: Request): Promise<Response> {
           "Hanya pemilik novel yang bisa melihat harga bab.",
         );
       }
-      const prices = await fetchChapterPrices(novelId);
+      // Harga bab untuk pemilik: baca lewat service-role supaya
+      // bab yang ditangguhkan ikut terlihat harganya.
+      const prices = await fetchChapterPrices(novelId, true);
       if (prices === null) {
         return json({ error: PREMIUM_503 }, 503, origin);
       }
@@ -2559,7 +2635,7 @@ async function handler(request: Request): Promise<Response> {
       const banned = await requireNotBanned(session, origin);
       if (banned) return banned;
       const novelId = decodeURIComponent(parts[2]);
-      const meta = await novelMeta(novelId);
+      const meta = await novelMeta(novelId, session);
       if (!meta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
@@ -2570,7 +2646,7 @@ async function handler(request: Request): Promise<Response> {
         );
       }
       // Pastikan kolom premium sudah ada sebelum menyimpan.
-      const existing = await fetchChapterPrices(novelId);
+      const existing = await fetchChapterPrices(novelId, true);
       if (existing === null) {
         return json({ error: PREMIUM_503 }, 503, origin);
       }
@@ -2623,7 +2699,7 @@ async function handler(request: Request): Promise<Response> {
       } catch (_e) {
         return json({ error: PREMIUM_503 }, 503, origin);
       }
-      const chRows = await sbJson(
+      const chRows = await sbServiceJson(
         "chapters?select=chapter_number&novel_id=eq." +
           encodeURIComponent(novelId),
       ) as Record<string, unknown>[];
@@ -2644,7 +2720,7 @@ async function handler(request: Request): Promise<Response> {
           },
         );
       }
-      const saved = await fetchChapterPrices(novelId);
+      const saved = await fetchChapterPrices(novelId, true);
       const out: Record<string, number> = {};
       if (saved) {
         saved.forEach((v, k) => {
@@ -2665,28 +2741,34 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const novelId = decodeURIComponent(parts[2]);
       const chapterId = decodeURIComponent(parts[4]);
-      const nMeta = await novelMeta(novelId);
+      const chSession = await requireAuth(request).catch(() => null);
+      const nMeta = await novelMeta(novelId, chSession);
       if (!nMeta) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const chSession = await requireAuth(request).catch(() => null);
       if (!novelVisible(nMeta, chSession)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
       // coin_price ikut dibaca untuk gerbang premium; fallback
       // tanpa kolom itu bila migrasi premium belum jalan.
+      // Pemilik membaca babnya sendiri (termasuk yang
+      // ditangguhkan) lewat service-role; publik tetap anon +
+      // status approved.
+      const cIsOwner = isNovelOwner(nMeta, chSession);
+      const chFetch = cIsOwner ? sbServiceJson : sbJson;
+      const chStatus = cIsOwner ? "" : "&status=eq.approved";
       let cRows: ChapterRow[];
       try {
-        cRows = await sbJson(
+        cRows = await chFetch(
           "chapters?select=id,chapter_number,title,content,coin_price&novel_id=eq." +
             encodeURIComponent(novelId) + "&id=eq." +
-            encodeURIComponent(chapterId) + "&status=eq.approved",
+            encodeURIComponent(chapterId) + chStatus,
         ) as ChapterRow[];
       } catch (_e) {
-        cRows = await sbJson(
+        cRows = await chFetch(
           "chapters?select=id,chapter_number,title,content&novel_id=eq." +
             encodeURIComponent(novelId) + "&id=eq." +
-            encodeURIComponent(chapterId) + "&status=eq.approved",
+            encodeURIComponent(chapterId) + chStatus,
         ) as ChapterRow[];
       }
       if (!cRows || !cRows.length) {
@@ -2697,7 +2779,6 @@ async function handler(request: Request): Promise<Response> {
       // JANGAN jadi jalan pintas membaca bab terkunci.
       const cNum = Number(c.chapter_number) || 0;
       const cPrice = chapterCoinPrice(c);
-      const cIsOwner = isNovelOwner(nMeta, chSession);
       const cUnlocked = (!cIsOwner && chSession)
         ? (await fetchUnlockedNumbers(novelId, chSession.author_id))
           .has(cNum)
@@ -2758,25 +2839,29 @@ async function handler(request: Request): Promise<Response> {
       }
       // Draf / terjadwal tidak boleh dibaca lewat endpoint ini
       // kecuali oleh pemiliknya.
-      const chNovel = await novelMeta(novelId);
+      const chSession = await requireAuth(request).catch(() => null);
+      const chNovel = await novelMeta(novelId, chSession);
       if (!chNovel) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const chSession = await requireAuth(request).catch(() => null);
       if (!novelVisible(chNovel, chSession)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const chapters = await sbJson(
-        "chapters?select=id,chapter_number,title,content&novel_id=eq." +
-          encodeURIComponent(novelId) + "&status=eq.approved&order=chapter_number.asc",
-      ) as ChapterRow[];
       // Gerbang premium (audit 2026-12-01): bab terkunci
       // dikembalikan TANPA field content sama sekali (bukan
       // string kosong) + info kunci; pemilik dapat isi penuh.
       const listIsPremium = !!chNovel.is_premium;
       const listIsOwner = isNovelOwner(chNovel, chSession);
+      // Pemilik melihat semua babnya (termasuk yang ditangguhkan)
+      // lewat service-role; publik tetap anon + status approved.
+      const chapters = await (listIsOwner ? sbServiceJson : sbJson)(
+        "chapters?select=id,chapter_number,title,content&novel_id=eq." +
+          encodeURIComponent(novelId) +
+          (listIsOwner ? "" : "&status=eq.approved") +
+          "&order=chapter_number.asc",
+      ) as ChapterRow[];
       const listPrices = listIsPremium
-        ? await fetchChapterPrices(novelId)
+        ? await fetchChapterPrices(novelId, listIsOwner)
         : new Map<number, number>();
       const listUnlocked = (!listIsOwner && chSession)
         ? await fetchUnlockedNumbers(novelId, chSession.author_id)
@@ -2987,7 +3072,13 @@ async function handler(request: Request): Promise<Response> {
       if (!body) {
         return badRequest(origin, "Body tidak valid.");
       }
-      const rows = await sbJson(
+      // Baca lewat service-role: novel draf / ditangguhkan tidak
+      // lolos RLS baca anon, jadi pemilik terkunci dari karyanya
+      // sendiri bila lewat anon. Kepemilikan tetap dicek di
+      // bawah (author_id sesi vs baris DB); tulisnya tetap
+      // lewat anon supaya policy novels_update hasil migrasi
+      // suspend tetap menjadi penjaga.
+      const rows = await sbServiceJson(
         "novels?id=eq." + encodeURIComponent(novelId),
       ) as NovelRow[];
       const novel = rows && rows[0] ? rows[0] : null;
@@ -3060,6 +3151,15 @@ async function handler(request: Request): Promise<Response> {
         if (st !== "draft" && st !== "approved") {
           return badRequest(origin, "Status harus draft atau approved.");
         }
+        if (String(novel.status) === "suspended") {
+          // Novel ditangguhkan: pemilik tidak bisa membuka
+          // penangguhannya sendiri (mis. suspended -> approved)
+          // — itu wewenang admin CMS.
+          return badRequest(
+            origin,
+            "Novel ini ditangguhkan. Hanya admin yang bisa membuka penangguhannya.",
+          );
+        }
         if (st === "approved" && String(novel.status) === "draft") {
           // Menerbitkan draf: semua bagian harus sudah memenuhi
           // syarat minimal 1.000 kata.
@@ -3125,7 +3225,9 @@ async function handler(request: Request): Promise<Response> {
       const banned = await requireNotBanned(session, origin);
       if (banned) return banned;
       const novelId = decodeURIComponent(parts[2]);
-      const rows = await sbJson(
+      // Baca lewat service-role (lihat PATCH novel di atas:
+      // draf / ditangguhkan tidak lolos RLS baca anon).
+      const rows = await sbServiceJson(
         "novels?id=eq." + encodeURIComponent(novelId),
       ) as NovelRow[];
       const novel = rows && rows[0] ? rows[0] : null;
@@ -3240,14 +3342,19 @@ async function handler(request: Request): Promise<Response> {
       if (!body) {
         return badRequest(origin, "Body tidak valid.");
       }
-      const chRows = await sbJson(
+      // Baca bab + novel lewat service-role: bab/novel draf /
+      // ditangguhkan tidak lolos RLS baca anon. Kepemilikan
+      // tetap dicek di bawah; tulisnya tetap lewat anon supaya
+      // policy chapters_update hasil migrasi suspend tetap
+      // menjadi penjaga.
+      const chRows = await sbServiceJson(
         "chapters?id=eq." + encodeURIComponent(chapterId),
       ) as ChapterRow[];
       const ch = chRows && chRows[0] ? chRows[0] : null;
       if (!ch) {
         return json({ error: "Bab tidak ditemukan." }, 404, origin);
       }
-      const nRows = await sbJson(
+      const nRows = await sbServiceJson(
         "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
       ) as NovelRow[];
       const novel = nRows && nRows[0] ? nRows[0] : null;
@@ -3293,14 +3400,15 @@ async function handler(request: Request): Promise<Response> {
       const banned = await requireNotBanned(session, origin);
       if (banned) return banned;
       const chapterId = decodeURIComponent(parts[2]);
-      const chRows = await sbJson(
+      // Baca lewat service-role (lihat PATCH bab di atas).
+      const chRows = await sbServiceJson(
         "chapters?id=eq." + encodeURIComponent(chapterId),
       ) as ChapterRow[];
       const ch = chRows && chRows[0] ? chRows[0] : null;
       if (!ch) {
         return json({ error: "Bab tidak ditemukan." }, 404, origin);
       }
-      const nRows = await sbJson(
+      const nRows = await sbServiceJson(
         "novels?id=eq." + encodeURIComponent(String(ch.novel_id)),
       ) as NovelRow[];
       const novel = nRows && nRows[0] ? nRows[0] : null;
