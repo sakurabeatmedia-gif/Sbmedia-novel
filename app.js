@@ -25,7 +25,7 @@ const API_BASE="https://omjfsrkzhmmfwxhrpvww.supabase.co/functions/v1/api";
    slot TIDAK dirender — situs tampil persis seperti biasa, tanpa
    kotak kosong. Iklan video muncul lewat unit in-article (tengah
    bab) dan auto (beranda/detail). Auto ads diatur dari dashboard. */
-const ADSENSE_PUB_ID='';
+const ADSENSE_PUB_ID='ca-pub-9984667858483330';
 const ADSENSE_SLOTS={home:'',reader:'',detail:''};
 let _adsScriptLoaded=false;
 function adsInit(){if(!ADSENSE_PUB_ID||_adsScriptLoaded)return;_adsScriptLoaded=true;let s=document.createElement('script');s.async=true;s.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADSENSE_PUB_ID;s.crossOrigin='anonymous';document.head.appendChild(s)}
