@@ -1330,6 +1330,7 @@ function mapNovelDetail(n: NovelRow): Record<string, unknown> {
     title: n.title,
     author: n.author_name,
     author_id: n.author_id || null,
+    is_premium: !!(n as Record<string, unknown>).is_premium,
     genre: ((n.genres as string[]) && (n.genres as string[])[0]) ||
       (n.genre as string),
     genres: (n.genres as string[]) && (n.genres as string[]).length
@@ -1379,6 +1380,151 @@ function novelVisible(
   const pa = n.publish_at as string | null;
   if (pa && new Date(pa).getTime() > Date.now()) return isOwner;
   return true;
+}
+
+/* ---------- Novel premium (koin / diamond, 2026-12-01) ----------
+   ATURAN KERAS PEMILIK (perintah user 2026-12-01 07:11 WIB):
+   GRATIS HANYA UNTUK PEMILIK NOVEL ITU SENDIRI — dan pemilik
+   di sini HANYA berarti SATU perbandingan identitas persis di
+   sisi server: author_id dari sesi yang login SAMA DENGAN
+   author_id novel di database (bandingkan UUID sebagai string).
+   TIDAK ADA jalan lain menuju gratis:
+   - BUKAN pencocokan username / nama tampilan.
+   - BUKAN label / badge apa pun (Admin KW, Penulis Nara, dsb.).
+   - BUKAN status admin situs — admin yang bukan pemilik novel
+     tetap bayar untuk novel orang lain.
+   - BUKAN konsep penulis bersama — tidak ada co-author.
+   - Field kepemilikan apa pun dari body request klien
+     (is_owner, author_id, dsb.) SELALU diabaikan; kepemilikan
+     hanya diturunkan dari sesi server + baris novel di DB.
+   computeUserBadges TIDAK PERNAH dipakai di jalur ini.
+   Semua helper di bawah fail-closed: bila data harga / unlock
+   tidak bisa dibaca (mis. migrasi belum jalan), bab dianggap
+   TERKUNCI, bukan gratis — isi bab tidak pernah bocor. */
+const PREMIUM_503 =
+  "Fitur novel premium belum aktif. Jalankan migrasi premium (tabel chapter_unlocks + kolom coin_price/is_premium + RPC unlock_chapter) dulu.";
+const PREMIUM_FREE_CHAPTERS = 5; // Bab 1-5 selalu gratis.
+const PREMIUM_MAX_COIN_PRICE = 10; // Batas harga per bab (0-10 koin).
+/* Rate limit unlock (best-effort, in-memory per instance Edge —
+   tidak ada RPC rate limit generik di DB; pola login memakai RPC
+   khusus login, jadi di sini memakai jendela geser sederhana):
+   maks 10 percobaan unlock per pengguna per menit. */
+const UNLOCK_RATE_LIMIT_MAX = 10;
+const UNLOCK_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const unlockAttempts = new Map<string, number[]>();
+
+/* SATU-SATUNYA definisi pemilik untuk seluruh jalur premium.
+   session.author_id berasal dari token sesi yang diverifikasi
+   server (requireAuth); novel.author_id dari baris DB. */
+function isNovelOwner(
+  novel: NovelRow,
+  session: Session | null,
+): boolean {
+  return !!session && String(novel.author_id) === session.author_id;
+}
+
+function chapterCoinPrice(ch: Record<string, unknown>): number {
+  return Math.max(0, Number(ch.coin_price) || 0);
+}
+function chapterDiamondPrice(coinPrice: number): number {
+  return coinPrice * DIAMOND_PER_KOIN;
+}
+/* Satu gerbang kunci untuk SEMUA endpoint yang menyentuh isi
+   bab premium. locked = novel premium DAN nomor bab > 5 DAN
+   harga koin > 0 DAN caller bukan pemilik DAN belum unlock. */
+function isChapterLocked(
+  isPremium: boolean,
+  chapterNumber: number,
+  coinPrice: number,
+  isOwner: boolean,
+  unlocked: boolean,
+): boolean {
+  return isPremium && chapterNumber > PREMIUM_FREE_CHAPTERS &&
+    coinPrice > 0 && !isOwner && !unlocked;
+}
+
+/* Harga koin per bab sebuah novel. null = kolom coin_price
+   belum ada (pra-migrasi) — pemanggil harus fail-closed. */
+async function fetchChapterPrices(
+  novelId: string,
+): Promise<Map<number, number> | null> {
+  try {
+    const rows = await sbJson(
+      "chapters?select=chapter_number,coin_price&novel_id=eq." +
+        encodeURIComponent(novelId) + "&order=chapter_number.asc",
+    ) as Record<string, unknown>[];
+    const m = new Map<number, number>();
+    (rows || []).forEach((r) => {
+      m.set(Number(r.chapter_number) || 0, chapterCoinPrice(r));
+    });
+    return m;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/* Nomor bab yang sudah di-unlock pengguna ini untuk novel ini.
+   Dibaca lewat service-role (tabel chapter_unlocks privat).
+   Gagal dibaca -> Set kosong (fail-closed: dianggap belum
+   unlock, bab tetap terkunci). */
+async function fetchUnlockedNumbers(
+  novelId: string,
+  userId: string,
+): Promise<Set<number>> {
+  try {
+    const rows = await sbServiceJson(
+      "chapter_unlocks?select=chapter_number&novel_id=eq." +
+        encodeURIComponent(novelId) + "&user_id=eq." +
+        encodeURIComponent(userId),
+    ) as Record<string, unknown>[];
+    const out = new Set<number>();
+    (rows || []).forEach((r) => {
+      const n = Number(r.chapter_number) || 0;
+      if (n > 0) out.add(n);
+    });
+    return out;
+  } catch (_e) {
+    return new Set<number>();
+  }
+}
+
+/* Saldo terbaru pemanggil (koin + diamond). null bila RPC
+   dompet belum ada (pra-migrasi koin/diamond). */
+async function fetchWalletBalances(
+  session: Session,
+): Promise<{ coin_balance: number; diamond_balance: number } | null> {
+  const walletRows = await tryRpc("get_wallet", {
+    p_token_hash: session.token_hash,
+  }) as Record<string, unknown>[] | null;
+  if (walletRows !== null) {
+    const w = walletRows[0] || {};
+    return {
+      coin_balance: Number(w.balance) || 0,
+      diamond_balance: Number(w.diamond_balance) || 0,
+    };
+  }
+  const rows = await tryRpc("get_coin_balance", {
+    p_token_hash: session.token_hash,
+  }) as Record<string, unknown>[] | null;
+  if (rows === null) return null;
+  return {
+    coin_balance: Number((rows[0] || {}).balance) || 0,
+    diamond_balance: 0,
+  };
+}
+
+function unlockRateLimited(userId: string): boolean {
+  const now = Date.now();
+  const kept = (unlockAttempts.get(userId) || []).filter((t) =>
+    now - t < UNLOCK_RATE_LIMIT_WINDOW_MS
+  );
+  if (kept.length >= UNLOCK_RATE_LIMIT_MAX) {
+    unlockAttempts.set(userId, kept);
+    return true;
+  }
+  kept.push(now);
+  unlockAttempts.set(userId, kept);
+  return false;
 }
 
 /* ---------- Peta author_id -> username (halaman penulis) ----------
@@ -1681,6 +1827,7 @@ async function handler(request: Request): Promise<Response> {
       }
       if (metaOnly) {
         const d = mapNovelDetail(rows[0]);
+        d.is_owner = isNovelOwner(rows[0], detailSession);
         // Jumlah kata per bab: dihitung di database lewat RPC
         // chapter_word_counts (migrasi 2026-12-01-wordcounts).
         // Bila RPC belum ada (pra-migrasi), respons tetap jalan
@@ -1708,7 +1855,45 @@ async function handler(request: Request): Promise<Response> {
         });
         return json(d, 200, origin);
       }
-      return json(mapNovelDetail(rows[0]), 200, origin);
+      // Versi lengkap (dipakai kelola bab oleh penulis): isi bab
+      // ikut disertakan — TAPI bab premium yang terkunci untuk
+      // caller yang bukan pemilik dikembalikan TANPA field
+      // content sama sekali + info kunci. Pemilik selalu
+      // melihat isi penuh semua babnya.
+      const dFull = mapNovelDetail(rows[0]);
+      const fullIsOwner = isNovelOwner(rows[0], detailSession);
+      dFull.is_owner = fullIsOwner;
+      const fullIsPremium = !!dFull.is_premium;
+      if (fullIsPremium && !fullIsOwner) {
+        const prices = await fetchChapterPrices(id);
+        const unlocked = detailSession
+          ? await fetchUnlockedNumbers(id, detailSession.author_id)
+          : new Set<number>();
+        dFull.chapters = ((dFull.chapters as unknown[]) || []).map((c) => {
+          const cc = c as Record<string, unknown>;
+          const num = Number(cc.n) || 0;
+          // Harga tak diketahui (kolom belum ada) -> anggap
+          // berbayar untuk bab > 5 (fail-closed, jangan bocor).
+          const cp = prices
+            ? (prices.get(num) ?? 0)
+            : (num > PREMIUM_FREE_CHAPTERS ? 1 : 0);
+          const locked = isChapterLocked(
+            true,
+            num,
+            cp,
+            false,
+            unlocked.has(num),
+          );
+          if (!locked) return cc;
+          const out: Record<string, unknown> = { ...cc };
+          delete out.content;
+          out.locked = true;
+          out.coin_price = cp;
+          out.diamond_price = chapterDiamondPrice(cp);
+          return out;
+        });
+      }
+      return json(dFull, 200, origin);
     }
 
     /* ---- GET /api/novels/:id/similar ---- */
@@ -1767,21 +1952,544 @@ async function handler(request: Request): Promise<Response> {
 
     /* ---------- Meta novel untuk pemeriksaan visibilitas ----------
        Kolom publish_at baru ada setelah migrasi fitur —
-       pra-migrasi jatuh ke select tanpa kolom itu. */
+       pra-migrasi jatuh ke select tanpa kolom itu. Kolom
+       is_premium ikut dibaca di sini (fallback berlapis bila
+       migrasi premium belum jalan). */
     async function novelMeta(id: string): Promise<NovelRow | null> {
       let rows: NovelRow[];
       try {
         rows = await sbJson(
-          "novels?select=id,author_id,status,publish_at&id=eq." +
+          "novels?select=id,author_id,status,publish_at,is_premium&id=eq." +
             encodeURIComponent(id),
         ) as NovelRow[];
       } catch (_e) {
-        rows = await sbJson(
-          "novels?select=id,author_id,status&id=eq." +
-            encodeURIComponent(id),
-        ) as NovelRow[];
+        try {
+          rows = await sbJson(
+            "novels?select=id,author_id,status,publish_at&id=eq." +
+              encodeURIComponent(id),
+          ) as NovelRow[];
+        } catch (_e2) {
+          rows = await sbJson(
+            "novels?select=id,author_id,status&id=eq." +
+              encodeURIComponent(id),
+          ) as NovelRow[];
+        }
       }
       return rows && rows[0] ? rows[0] : null;
+    }
+
+    /* ============================================================
+       NOVEL PREMIUM (2026-12-01)
+       Harga bab dalam koin (diamond = koin x 3). Bab 1-5 selalu
+       gratis. Pemilik novel TIDAK PERNAH bayar untuk novelnya
+       sendiri — dicek HANYA lewat isNovelOwner (UUID sesi vs
+       UUID author novel di DB). Badge/label/admin TIDAK memberi
+       gratis. Field dari body klien soal kepemilikan diabaikan.
+       ============================================================ */
+
+    /* ---- GET /api/novels/:id/chapters ----
+       Daftar bab TANPA isi: [{number, title, coin_price,
+       diamond_price, locked, unlocked}]. Tamu dihitung seolah
+       belum unlock (tanpa bocor isi). */
+    if (
+      request.method === "GET" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "chapters"
+    ) {
+      const novelId = decodeURIComponent(parts[2]);
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const session = await requireAuth(request).catch(() => null);
+      if (!novelVisible(meta, session)) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const isPremium = !!meta.is_premium;
+      const isOwner = isNovelOwner(meta, session);
+      const chRows = await sbJson(
+        "chapters?select=id,chapter_number,title&novel_id=eq." +
+          encodeURIComponent(novelId) +
+          "&status=eq.approved&order=chapter_number.asc",
+      ) as ChapterRow[];
+      const prices = isPremium
+        ? await fetchChapterPrices(novelId)
+        : new Map<number, number>();
+      const unlocked = (!isOwner && session)
+        ? await fetchUnlockedNumbers(novelId, session.author_id)
+        : new Set<number>();
+      return json(
+        (chRows || []).map((c) => {
+          const num = Number(c.chapter_number) || 0;
+          // Harga tak diketahui (pra-migrasi) -> anggap berbayar
+          // untuk bab > 5 (fail-closed).
+          const cp = isPremium
+            ? (prices
+              ? (prices.get(num) ?? 0)
+              : (num > PREMIUM_FREE_CHAPTERS ? 1 : 0))
+            : 0;
+          const locked = isOwner
+            ? false
+            : isChapterLocked(isPremium, num, cp, false, unlocked.has(num));
+          return {
+            number: num,
+            title: c.title,
+            coin_price: cp,
+            diamond_price: chapterDiamondPrice(cp),
+            locked,
+            unlocked: !locked,
+          };
+        }),
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/novels/:id/chapters/:x (x = nomor bab) ----
+       Reader per-bab dengan gerbang premium. HARUS di atas
+       handler /chapters/:chapter_id (UUID) di bawah: hanya
+       :x numerik yang ditangani di sini, UUID jatuh ke handler
+       lama — jadi KEDUA penanda didukung. Isi bab terkunci
+       TIDAK PERNAH dikembalikan: tamu -> 401, login tapi belum
+       unlock -> 402. */
+    if (
+      request.method === "GET" && parts.length === 5 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "chapters" &&
+      /^\d+$/.test(parts[4])
+    ) {
+      const novelId = decodeURIComponent(parts[2]);
+      const chapterNum = parseInt(parts[4], 10);
+      if (chapterNum < 1) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const session = await requireAuth(request).catch(() => null);
+      if (!novelVisible(meta, session)) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const isPremium = !!meta.is_premium;
+      const isOwner = isNovelOwner(meta, session);
+      // coin_price ikut dibaca; fallback tanpa kolom itu bila
+      // migrasi premium belum jalan (harga dianggap 0).
+      let cRows: ChapterRow[];
+      try {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number,title,content,coin_price&novel_id=eq." +
+            encodeURIComponent(novelId) + "&chapter_number=eq." +
+            chapterNum + "&status=eq.approved",
+        ) as ChapterRow[];
+      } catch (_e) {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number,title,content&novel_id=eq." +
+            encodeURIComponent(novelId) + "&chapter_number=eq." +
+            chapterNum + "&status=eq.approved",
+        ) as ChapterRow[];
+      }
+      if (!cRows || !cRows.length) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const c = cRows[0];
+      const cp = chapterCoinPrice(c);
+      const unlocked = (!isOwner && session)
+        ? (await fetchUnlockedNumbers(novelId, session.author_id))
+          .has(chapterNum)
+        : isOwner;
+      const locked = isChapterLocked(
+        isPremium,
+        chapterNum,
+        cp,
+        isOwner,
+        unlocked,
+      );
+      if (locked) {
+        const payload = {
+          locked: true,
+          coin_price: cp,
+          diamond_price: chapterDiamondPrice(cp),
+        };
+        if (!session) {
+          return json({ error: "login_required", ...payload }, 401, origin);
+        }
+        return json(payload, 402, origin);
+      }
+      return json({
+        id: c.id,
+        n: chapterNum,
+        title: c.title,
+        content: (c.content as string) || "",
+      }, 200, origin);
+    }
+
+    /* ---- POST /api/novels/:id/chapters/:x/unlock ----
+       Buka bab berbayar. :x boleh nomor bab (angka) ATAU
+       chapter_id (UUID) — selaras dengan pola endpoint bab
+       yang sudah ada. Wajib login. Pemilik = no-op gratis
+       (TANPA RPC, TANPA potong saldo, TANPA ledger/royalti).
+       Field kepemilikan dari body klien (is_owner / author_id /
+       apa pun) SELALU diabaikan — pemilik hanya dari sesi +
+       baris novel di DB. Pembayaran lewat RPC unlock_chapter
+       (SECURITY DEFINER, atomik: cek saldo, potong, catat
+       unlock + transaksi + royalti 70%). */
+    if (
+      request.method === "POST" && parts.length === 6 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "chapters" &&
+      parts[5] === "unlock"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      if (unlockRateLimited(session.author_id)) {
+        return json(
+          { error: "Terlalu banyak percobaan. Coba lagi sebentar lagi." },
+          429,
+          origin,
+        );
+      }
+      const novelId = decodeURIComponent(parts[2]);
+      const chapterRef = decodeURIComponent(parts[4]);
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (!novelVisible(meta, session)) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      // Pemilik: gratis, tanpa menyentuh RPC / saldo / ledger.
+      // (Dicek SEBELUM body dibaca — body tidak bisa mengubah
+      // hasil ini.)
+      if (isNovelOwner(meta, session)) {
+        return json(
+          { unlocked: true, owner: true, free: true },
+          200,
+          origin,
+        );
+      }
+      const body = await readJsonBody(request);
+      const currency = body && body.currency === "diamond"
+        ? "diamond"
+        : body && body.currency === "coin"
+        ? "coin"
+        : null;
+      if (!currency) {
+        return badRequest(origin, "currency harus 'coin' atau 'diamond'.");
+      }
+      // Selesaikan penanda bab: angka -> chapter_number, UUID
+      // (atau apa pun selain angka) -> id bab dalam novel ini.
+      // Nomor bab hasil resolusi dipakai untuk SEMUA logika di
+      // bawah (gratis / unlock / RPC) supaya kedua penanda
+      // berperilaku identik.
+      const chapterFilter = /^\d+$/.test(chapterRef)
+        ? "chapter_number=eq." + parseInt(chapterRef, 10)
+        : "id=eq." + encodeURIComponent(chapterRef);
+      let cRows: ChapterRow[];
+      try {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number,coin_price&novel_id=eq." +
+            encodeURIComponent(novelId) + "&" + chapterFilter +
+            "&status=eq.approved",
+        ) as ChapterRow[];
+      } catch (_e) {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number&novel_id=eq." +
+            encodeURIComponent(novelId) + "&" + chapterFilter +
+            "&status=eq.approved",
+        ) as ChapterRow[];
+      }
+      if (!cRows || !cRows.length) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const chapterNum = Number(cRows[0].chapter_number) || 0;
+      if (chapterNum < 1) {
+        return json({ error: "Bab tidak ditemukan." }, 404, origin);
+      }
+      const cp = chapterCoinPrice(cRows[0]);
+      const isPremium = !!meta.is_premium;
+      // Bab gratis (bukan premium / bab 1-5 / harga 0): tidak
+      // perlu bayar, tidak ada ledger.
+      if (!isPremium || chapterNum <= PREMIUM_FREE_CHAPTERS || cp <= 0) {
+        return json(
+          {
+            unlocked: true,
+            free: true,
+            coin_price: cp,
+            diamond_price: chapterDiamondPrice(cp),
+          },
+          200,
+          origin,
+        );
+      }
+      // Sudah unlock -> 200 tanpa tagih (RPC juga idempotent,
+      // tapi cek di sini supaya tidak ada panggilan bayar).
+      const unlockedSet = await fetchUnlockedNumbers(
+        novelId,
+        session.author_id,
+      );
+      if (unlockedSet.has(chapterNum)) {
+        const bal = await fetchWalletBalances(session);
+        return json(
+          {
+            unlocked: true,
+            already_unlocked: true,
+            coin_balance: bal ? bal.coin_balance : null,
+            diamond_balance: bal ? bal.diamond_balance : null,
+          },
+          200,
+          origin,
+        );
+      }
+      // Harga diamond = coin_price x 3; royalti dihitung RPC
+      // dari coin_equivalent (= coin_price apa pun mata uangnya).
+      const pricePaid = currency === "coin"
+        ? cp
+        : cp * DIAMOND_PER_KOIN;
+      const rpcRes = await sbServiceFetch("rpc/unlock_chapter", {
+        method: "POST",
+        body: JSON.stringify({
+          p_user_id: session.author_id,
+          p_novel_id: novelId,
+          p_chapter_number: chapterNum,
+          p_currency: currency,
+          p_price_paid: pricePaid,
+          p_coin_equivalent: cp,
+          p_author_id: String(meta.author_id),
+        }),
+      });
+      const rpcText = await rpcRes.text();
+      let rpcData: unknown = null;
+      try {
+        rpcData = rpcText ? JSON.parse(rpcText) : null;
+      } catch (_e) {
+        rpcData = null;
+      }
+      if (!rpcRes.ok) {
+        const msg = String(
+          (rpcData && typeof rpcData === "object" &&
+            (rpcData as Record<string, unknown>).message) || rpcText || "",
+        );
+        if (
+          rpcRes.status === 404 || /Could not find the function/i.test(msg)
+        ) {
+          return json({ error: PREMIUM_503 }, 503, origin);
+        }
+        if (/insufficient_balance/i.test(msg)) {
+          return json(
+            {
+              error: "saldo_tidak_cukup",
+              locked: true,
+              coin_price: cp,
+              diamond_price: chapterDiamondPrice(cp),
+            },
+            402,
+            origin,
+          );
+        }
+        return json(
+          { error: msg || "Gagal membuka bab." },
+          400,
+          origin,
+        );
+      }
+      const rpcRow = Array.isArray(rpcData)
+        ? (rpcData[0] as Record<string, unknown> | undefined)
+        : (rpcData as Record<string, unknown> | null);
+      const bal = await fetchWalletBalances(session);
+      if (rpcRow && rpcRow.already_unlocked === true) {
+        return json(
+          {
+            unlocked: true,
+            already_unlocked: true,
+            coin_balance: bal ? bal.coin_balance : null,
+            diamond_balance: bal ? bal.diamond_balance : null,
+          },
+          200,
+          origin,
+        );
+      }
+      return json(
+        {
+          unlocked: true,
+          chapter: chapterNum,
+          currency,
+          price_paid: pricePaid,
+          coin_balance: bal ? bal.coin_balance : null,
+          diamond_balance: bal ? bal.diamond_balance : null,
+        },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/novels/:id/unlocks ----
+       Nomor bab yang sudah di-unlock caller untuk novel ini.
+       Wajib login. */
+    if (
+      request.method === "GET" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "unlocks"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const novelId = decodeURIComponent(parts[2]);
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (!novelVisible(meta, session)) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      const unlocked = await fetchUnlockedNumbers(
+        novelId,
+        session.author_id,
+      );
+      return json(
+        { unlocked: [...unlocked].sort((a, b) => a - b) },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- GET /api/novels/:id/pricing ----
+       Harga bab untuk pemilik novel. Orang lain -> 403. */
+    if (
+      request.method === "GET" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "pricing"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const novelId = decodeURIComponent(parts[2]);
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (!isNovelOwner(meta, session)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa melihat harga bab.",
+        );
+      }
+      const prices = await fetchChapterPrices(novelId);
+      if (prices === null) {
+        return json({ error: PREMIUM_503 }, 503, origin);
+      }
+      const out: Record<string, number> = {};
+      prices.forEach((v, k) => {
+        out[String(k)] = v;
+      });
+      return json(
+        { is_premium: !!meta.is_premium, prices: out },
+        200,
+        origin,
+      );
+    }
+
+    /* ---- POST /api/novels/:id/pricing ----
+       Simpan is_premium + harga koin per bab. Hanya pemilik
+       (403 bila bukan). Bab 1-5 DIPAKSA 0 di server walau
+       klien mengirim lain. Validasi harga: bulat 0-10 koin. */
+    if (
+      request.method === "POST" && parts.length === 4 && parts[0] === "api" &&
+      parts[1] === "novels" && parts[3] === "pricing"
+    ) {
+      const session = await requireAuth(request);
+      if (!session) return unauthorized(origin);
+      const novelId = decodeURIComponent(parts[2]);
+      const meta = await novelMeta(novelId);
+      if (!meta) {
+        return json({ error: "Novel tidak ditemukan." }, 404, origin);
+      }
+      if (!isNovelOwner(meta, session)) {
+        return forbidden(
+          origin,
+          "Hanya pemilik novel yang bisa mengatur harga bab.",
+        );
+      }
+      // Pastikan kolom premium sudah ada sebelum menyimpan.
+      const existing = await fetchChapterPrices(novelId);
+      if (existing === null) {
+        return json({ error: PREMIUM_503 }, 503, origin);
+      }
+      const body = await readJsonBody(request);
+      if (!body || typeof body.is_premium !== "boolean") {
+        return badRequest(origin, "is_premium (boolean) wajib diisi.");
+      }
+      const rawPrices = body.prices;
+      if (
+        !rawPrices || typeof rawPrices !== "object" ||
+        Array.isArray(rawPrices)
+      ) {
+        return badRequest(
+          origin,
+          "prices wajib berupa objek {nomor_bab: harga_koin}.",
+        );
+      }
+      const clean = new Map<number, number>();
+      for (const [k, v] of Object.entries(
+        rawPrices as Record<string, unknown>,
+      )) {
+        if (!/^\d+$/.test(k)) {
+          return badRequest(origin, "Nomor bab harus bilangan bulat >= 1.");
+        }
+        const num = parseInt(k, 10);
+        if (num < 1) {
+          return badRequest(origin, "Nomor bab harus bilangan bulat >= 1.");
+        }
+        const price = Number(v);
+        if (
+          !Number.isInteger(price) || price < 0 ||
+          price > PREMIUM_MAX_COIN_PRICE
+        ) {
+          return badRequest(
+            origin,
+            "Harga bab harus bilangan bulat 0-10 koin.",
+          );
+        }
+        // Bab 1-5 dipaksa gratis di server.
+        clean.set(num, num <= PREMIUM_FREE_CHAPTERS ? 0 : price);
+      }
+      try {
+        await sbServiceJson(
+          "novels?id=eq." + encodeURIComponent(novelId),
+          {
+            method: "PATCH",
+            body: JSON.stringify({ is_premium: body.is_premium }),
+          },
+        );
+      } catch (_e) {
+        return json({ error: PREMIUM_503 }, 503, origin);
+      }
+      const chRows = await sbJson(
+        "chapters?select=chapter_number&novel_id=eq." +
+          encodeURIComponent(novelId),
+      ) as Record<string, unknown>[];
+      for (const r of chRows || []) {
+        const num = Number(r.chapter_number) || 0;
+        if (num < 1) continue;
+        // Bab 1-5 selalu dipaksa 0, walau klien tidak mengirimnya.
+        const price = num <= PREMIUM_FREE_CHAPTERS
+          ? 0
+          : clean.get(num);
+        if (price === undefined) continue;
+        await sbServiceJson(
+          "chapters?novel_id=eq." + encodeURIComponent(novelId) +
+            "&chapter_number=eq." + num,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ coin_price: price }),
+          },
+        );
+      }
+      const saved = await fetchChapterPrices(novelId);
+      const out: Record<string, number> = {};
+      if (saved) {
+        saved.forEach((v, k) => {
+          out[String(k)] = v;
+        });
+      }
+      return json(
+        { ok: true, is_premium: body.is_premium, prices: out },
+        200,
+        origin,
+      );
     }
 
     /* ---- GET /api/novels/:id/chapters/:chapter_id ---- */
@@ -1799,15 +2507,48 @@ async function handler(request: Request): Promise<Response> {
       if (!novelVisible(nMeta, chSession)) {
         return json({ error: "Novel tidak ditemukan." }, 404, origin);
       }
-      const cRows = await sbJson(
-        "chapters?select=id,chapter_number,title,content&novel_id=eq." +
-          encodeURIComponent(novelId) + "&id=eq." +
-          encodeURIComponent(chapterId) + "&status=eq.approved",
-      ) as ChapterRow[];
+      // coin_price ikut dibaca untuk gerbang premium; fallback
+      // tanpa kolom itu bila migrasi premium belum jalan.
+      let cRows: ChapterRow[];
+      try {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number,title,content,coin_price&novel_id=eq." +
+            encodeURIComponent(novelId) + "&id=eq." +
+            encodeURIComponent(chapterId) + "&status=eq.approved",
+        ) as ChapterRow[];
+      } catch (_e) {
+        cRows = await sbJson(
+          "chapters?select=id,chapter_number,title,content&novel_id=eq." +
+            encodeURIComponent(novelId) + "&id=eq." +
+            encodeURIComponent(chapterId) + "&status=eq.approved",
+        ) as ChapterRow[];
+      }
       if (!cRows || !cRows.length) {
         return json({ error: "Bab tidak ditemukan." }, 404, origin);
       }
       const c = cRows[0];
+      // Gerbang premium (audit 2026-12-01): endpoint lama ini
+      // JANGAN jadi jalan pintas membaca bab terkunci.
+      const cNum = Number(c.chapter_number) || 0;
+      const cPrice = chapterCoinPrice(c);
+      const cIsOwner = isNovelOwner(nMeta, chSession);
+      const cUnlocked = (!cIsOwner && chSession)
+        ? (await fetchUnlockedNumbers(novelId, chSession.author_id))
+          .has(cNum)
+        : cIsOwner;
+      if (
+        isChapterLocked(!!nMeta.is_premium, cNum, cPrice, cIsOwner, cUnlocked)
+      ) {
+        const payload = {
+          locked: true,
+          coin_price: cPrice,
+          diamond_price: chapterDiamondPrice(cPrice),
+        };
+        if (!chSession) {
+          return json({ error: "login_required", ...payload }, 401, origin);
+        }
+        return json(payload, 402, origin);
+      }
       return json({
         id: c.id,
         n: c.chapter_number,
@@ -1863,13 +2604,51 @@ async function handler(request: Request): Promise<Response> {
         "chapters?select=id,chapter_number,title,content&novel_id=eq." +
           encodeURIComponent(novelId) + "&status=eq.approved&order=chapter_number.asc",
       ) as ChapterRow[];
+      // Gerbang premium (audit 2026-12-01): bab terkunci
+      // dikembalikan TANPA field content sama sekali (bukan
+      // string kosong) + info kunci; pemilik dapat isi penuh.
+      const listIsPremium = !!chNovel.is_premium;
+      const listIsOwner = isNovelOwner(chNovel, chSession);
+      const listPrices = listIsPremium
+        ? await fetchChapterPrices(novelId)
+        : new Map<number, number>();
+      const listUnlocked = (!listIsOwner && chSession)
+        ? await fetchUnlockedNumbers(novelId, chSession.author_id)
+        : new Set<number>();
       return json(
-        chapters.map((c) => ({
-          id: c.id,
-          n: c.chapter_number,
-          title: c.title,
-          content: (c.content as string) || "",
-        })),
+        chapters.map((c) => {
+          const num = Number(c.chapter_number) || 0;
+          const cp = listIsPremium
+            ? (listPrices
+              ? (listPrices.get(num) ?? 0)
+              : (num > PREMIUM_FREE_CHAPTERS ? 1 : 0))
+            : 0;
+          const locked = listIsOwner
+            ? false
+            : isChapterLocked(
+              listIsPremium,
+              num,
+              cp,
+              false,
+              listUnlocked.has(num),
+            );
+          if (locked) {
+            return {
+              id: c.id,
+              n: c.chapter_number,
+              title: c.title,
+              locked: true,
+              coin_price: cp,
+              diamond_price: chapterDiamondPrice(cp),
+            };
+          }
+          return {
+            id: c.id,
+            n: c.chapter_number,
+            title: c.title,
+            content: (c.content as string) || "",
+          };
+        }),
         200,
         origin,
       );
