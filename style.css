@@ -386,6 +386,22 @@ body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat c
 @keyframes frameShine{0%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(560%) skewX(-20deg)}}
 .avatar-frame-wrap.frame-glow .avatar-frame{filter:drop-shadow(0 0 5px rgba(255,210,80,.75))}
 .avatar-frame-wrap.frame-glow-strong .avatar-frame{filter:drop-shadow(0 0 9px rgba(255,210,80,.95)) drop-shadow(0 0 18px rgba(255,180,0,.5))}
+/* ===== Api VIP 10 — HANYA level 10, bukan level lain =====
+   Tiga lidah api (SVG, bukan emoji) yang menjilat dari mahkota di
+   atas bingkai + 2 bara yang naik. Api naik ~36% tinggi avatar di
+   atas bingkai — masih di zona mahkota, jadi tidak menabrak layout
+   (picker sudah punya padding atas 48px; halaman penulis/Akun
+   memang sudah dilewati mahkota frame). */
+.frame-flames{position:absolute;left:50%;bottom:78%;transform:translateX(-50%);width:84%;height:58%;pointer-events:none;z-index:5;display:flex;align-items:flex-end;justify-content:center;gap:6%}
+.frame-flames .flame{flex:0 0 auto;transform-origin:50% 100%;animation:flameFlicker .8s ease-in-out infinite alternate}
+.frame-flames .flame.f1{width:26%;height:62%;animation-delay:-.2s}
+.frame-flames .flame.f2{width:34%;height:100%}
+.frame-flames .flame.f3{width:26%;height:70%;animation-delay:-.45s}
+@keyframes flameFlicker{from{transform:scaleY(1) skewX(-2deg)}to{transform:scaleY(1.14) skewX(2.5deg)}}
+.frame-flames .ember{position:absolute;width:7%;aspect-ratio:1;border-radius:50%;background:#fde68a;animation:emberRise 1.6s linear infinite}
+.frame-flames .ember.e1{left:28%;bottom:55%}
+.frame-flames .ember.e2{left:64%;bottom:40%;animation-delay:.8s}
+@keyframes emberRise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-160%);opacity:0}}
 .lock-screen{text-align:center;padding:20px 8px}
 .lock-screen .lock-ic{width:64px;height:64px;margin:0 auto 8px;color:var(--purple)}
 .lock-screen .lock-ic svg{width:64px;height:64px}
