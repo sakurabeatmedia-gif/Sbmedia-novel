@@ -368,8 +368,7 @@ async function renderChapterLocked(n,idx,info){
     if((coin!==null&&coin>0&&!canCoin)||(diamond!==null&&diamond>0&&!canDiamond))short='<p style="color:var(--muted);font-size:13px">Saldo kurang? Kumpulkan diamond gratis dari Misi Harian, atau top-up koin di halaman Koin.</p>';
     body='<p style="line-height:1.6">Bab ini berbayar'+(priceTxt?' — '+escHtml(priceTxt):'')+'.</p><p style="color:var(--muted);font-size:13px">Saldomu: 🪙 '+(coinBalance==null?0:coinBalance)+' koin • 💎 '+(diamondBalance==null?0:diamondBalance)+' diamond</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">'+btns+'</div>'+short+'<p style="color:var(--muted);font-size:13px">Sekali dibuka, bab ini terbuka selamanya.</p>';
   }
-  let navTop='<div class="reader-chapter-nav"><button class="btn btn-ghost" '+(idx<=0?'disabled':'')+' onclick="prevChapter()">\u2190 Sebelumnya</button><span>Bab '+(idx+1)+' dari '+parts.length+'</span><button class="btn btn-p" '+(idx>=parts.length-1?'disabled':'')+' onclick="nextChapter()">Berikutnya \u2192</button></div>';
-  document.getElementById("readerContent").innerHTML='<div class="reader-col"><div class="lock-screen"><div class="lock-ic">'+IC.lock+'</div><h2>Bab Terkunci</h2><p style="color:var(--muted)">'+escHtml(p.title||("Bab "+(idx+1)))+'</p><p style="font-weight:800;font-size:18px">'+escHtml(priceTxt||"Bab premium")+'</p>'+body+'</div>'+navTop+'</div>';
+  document.getElementById("readerContent").innerHTML='<div class="reader-col"><div class="lock-screen"><div class="lock-ic">'+IC.lock+'</div><h2>Bab Terkunci</h2><p style="color:var(--muted)">'+escHtml(p.title||("Bab "+(idx+1)))+'</p><p style="font-weight:800;font-size:18px">'+escHtml(priceTxt||"Bab premium")+'</p>'+body+'</div></div>';
   renderReaderToc(parts);
   updateReaderProgress(parts.length);
   applyReaderSettings();
@@ -529,6 +528,10 @@ function closeRouteModal(id){
   if(curDepth()>0){window.history.back();return;}
   if(id==='detailModal'){replaceRoute('/beranda');renderRoute('/beranda');}
 }
+/* Tombol Beranda di reader (untuk pengguna PC — tidak ada tombol
+   kembali bawaan perangkat): tutup reader lalu langsung ke Beranda,
+   tanpa lewat detail novel. Cerminan cabang reader di closeRouteModal. */
+function goReaderHome(){stopReadingHeartbeat();closeModal('readerModal');document.body.style.overflow='';replaceRoute('/beranda');renderRoute('/beranda');}
 function renderRoute(path){
   _fromRoute=true;
   let cn=document.querySelector('link[rel="canonical"]');if(cn)cn.href='https://novel.sbmedia.my.id'+(path==='/'?'/beranda':path);
@@ -875,9 +878,8 @@ async function openReader(ci=0){
   renderReaderToc(parts);
   updateReaderProgress(parts.length);
   applyReaderSettings();
-  let navTop='<div class="reader-chapter-nav"><button class="btn btn-ghost" '+(currentChapter<=0?'disabled':'')+' onclick="prevChapter()">\u2190 Sebelumnya</button><span>Bab '+(currentChapter+1)+' dari '+parts.length+'</span><button class="btn btn-p" '+(currentChapter>=parts.length-1?'disabled':'')+' onclick="nextChapter()">Berikutnya \u2192</button></div>';
-  let headHtml='<span class="badge">'+escHtml(currentNovel.title)+'</span><h2>'+escHtml(p.title)+'</h2><p class="reader-meta">oleh '+escHtml(currentNovel.author)+' \u2022 '+escHtml((currentNovel.genres||[]).join(", "))+' \u2022 '+escHtml(chapterPriceNote(currentNovel,currentChapter))+'</p>'+navTop;
-  document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader" id="readerText"><p style="color:var(--muted)">Memuat bab\u2026</p></div>'+navTop+'</div>';
+  let headHtml='<span class="badge">'+escHtml(currentNovel.title)+'</span><h2>'+escHtml(p.title)+'</h2><p class="reader-meta">oleh '+escHtml(currentNovel.author)+' \u2022 '+escHtml((currentNovel.genres||[]).join(", "))+' \u2022 '+escHtml(chapterPriceNote(currentNovel,currentChapter))+'</p>';
+  document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader" id="readerText"><p style="color:var(--muted)">Memuat bab\u2026</p></div></div>';
   openModal("readerModal");
   let rm0=document.querySelector('.reader-main');if(rm0)rm0.scrollTop=0;
   if(chapterKnownLocked(currentNovel,currentChapter)){await renderChapterLocked(currentNovel,currentChapter,lockEntry(currentNovel,currentChapter));return}
@@ -887,13 +889,13 @@ async function openReader(ci=0){
     if(e&&(e.status===402||e.status===401)){let le2=lockEntry(currentNovel,currentChapter);if(e.status===402&&le2){if(typeof e.coin_price==="number")le2.coin_price=e.coin_price;if(typeof e.diamond_price==="number")le2.diamond_price=e.diamond_price}await renderChapterLocked(currentNovel,currentChapter,le2||{coin_price:e.coin_price,diamond_price:e.diamond_price});return}
     toast("Gagal memuat bab: "+e.message);
     if(!p.text){
-      document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader"><p style="color:var(--muted)">Bab tidak bisa dimuat. Periksa koneksi lalu coba lagi.</p><p><button class="btn btn-p" onclick="openReader('+currentChapter+')">Coba lagi</button></p></div>'+navTop+'</div>';
+      document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader"><p style="color:var(--muted)">Bab tidak bisa dimuat. Periksa koneksi lalu coba lagi.</p><p><button class="btn btn-p" onclick="openReader('+currentChapter+')">Coba lagi</button></p></div></div>';
       return;
     }
   }
   if(p.fromCache)offline=true;
   if(lastReadNovelId!==currentNovel.id){lastReadNovelId=currentNovel.id;apiRequest("/api/reads/"+encodeURIComponent(currentNovel.id),{method:"POST"}).then(()=>{currentNovel.views=(currentNovel.views||0)+1}).catch(()=>{})}
-  document.getElementById("readerContent").innerHTML='<div class="reader-col">'+(offline?'<p style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 14px;font-size:13px">Mode offline \u2014 bab ini ditampilkan dari simpanan di perangkatmu.</p>':"")+headHtml+'<div class="reader" id="readerText">'+(p.text||"").split(/\n\s*\n/).map(function(q){return '<p>'+escHtml(q).replace(/\n/g,"<br>")+'</p>'}).join('')+'</div>'+navTop+'</div>';
+  document.getElementById("readerContent").innerHTML='<div class="reader-col">'+(offline?'<p style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 14px;font-size:13px">Mode offline \u2014 bab ini ditampilkan dari simpanan di perangkatmu.</p>':"")+headHtml+'<div class="reader" id="readerText">'+(p.text||"").split(/\n\s*\n/).map(function(q){return '<p>'+escHtml(q).replace(/\n/g,"<br>")+'</p>'}).join('')+'</div></div>';
   if(currentNovel.is_premium===true)markChapterUnlocked(currentNovel,currentChapter);
   saveProgress(currentNovel.id,currentChapter,p&&p.id);
   updateReaderProgress(parts.length);
