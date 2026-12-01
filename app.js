@@ -1,6 +1,6 @@
 
 const _svg=(i,f)=>"<svg class='ic' viewBox='0 0 24 24' "+(f?"fill='currentColor' stroke='none'":"fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'")+">"+i+"</svg>";
-const IC={moon:_svg("<path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/>",0),sun:_svg("<circle cx='12' cy='12' r='5'/><line x1='12' y1='1' x2='12' y2='3'/><line x1='12' y1='21' x2='12' y2='23'/><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'/><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'/><line x1='1' y1='12' x2='3' y2='12'/><line x1='21' y1='12' x2='23' y2='12'/><line x1='4.22' y1='19.78' x2='5.64' y2='18.36'/><line x1='18.36' y1='5.64' x2='19.78' y2='4.22'/>",0),star:_svg("<polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/>",1),book:_svg("<path d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20'/><path d='M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'/>",0),bookOpen:_svg("<path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/>",0),eye:_svg("<path d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/><circle cx='12' cy='12' r='3'/>",0),edit:_svg("<path d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'/>",0),trash:_svg("<polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/><line x1='10' y1='11' x2='10' y2='17'/><line x1='14' y1='11' x2='14' y2='17'/>",0),heart:_svg("<path d='M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'/>",0),heartFill:_svg("<path d='M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'/>",1),user:_svg("<path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/>",0),plus:_svg("<line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/>",0),trophy:_svg("<circle cx='12' cy='8' r='7'/><polyline points='8.21 13.89 7 23 12 20 17 23 15.79 13.88'/>",0),check:_svg("<polyline points='20 6 9 17 4 12'/>",0),checkCircle:_svg("<path d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/><polyline points='22 4 12 14.01 9 11.01'/>",0),refresh:_svg("<polyline points='23 4 23 10 17 10'/><polyline points='1 20 1 14 7 14'/><path d='M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15'/>",0),warn:_svg("<path d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/>",0),sparkle:_svg("<path d='M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z'/>",1),rocket:_svg("<path d='M4 13a8 8 0 0 1 7-7 8 8 0 0 1 7 7v3a2 2 0 0 1-2 2h-1l-1 3a2 2 0 0 1-2 1.5A2 2 0 0 1 10 21l-1-3H8a2 2 0 0 1-2-2v-3z'/><circle cx='12' cy='12' r='2.5'/><path d='M8.5 16.5 7 20M15.5 16.5 17 20'/>",0),flame:_svg("<path d='M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z'/>",0),flower:_svg("<ellipse cx='12' cy='6.6' rx='2.5' ry='3.4'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(72 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(144 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(216 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(288 12 12)'/>",1),fireworks:_svg("<line x1='12' y1='2' x2='12' y2='6'/><line x1='12' y1='18' x2='12' y2='22'/><line x1='2' y1='12' x2='6' y2='12'/><line x1='18' y1='12' x2='22' y2='12'/><line x1='4.9' y1='4.9' x2='7.8' y2='7.8'/><line x1='16.2' y1='16.2' x2='19.1' y2='19.1'/><line x1='4.9' y1='19.1' x2='7.8' y2='16.2'/><line x1='16.2' y1='7.8' x2='19.1' y2='4.9'/><circle cx='12' cy='12' r='2'/>",0),crystal:_svg("<circle cx='12' cy='10' r='7'/><path d='M9 21h6'/>",0),tent:_svg("<path d='M12 3 2 20h20L12 3z'/><path d='M12 8v12'/><path d='M7.5 20 12 12l4.5 8'/>",0),pen:_svg("<path d='M12 20h9'/><path d='M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z'/>",0),gear:_svg("<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/>",0),file:_svg("<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/>",0),copy:_svg("<circle cx='12' cy='12' r='9' fill='none' stroke='currentColor' stroke-width='1.8'/><text x='12' y='16' text-anchor='middle' font-size='11' font-weight='700' fill='currentColor' stroke='none'>C</text>",0)};
+const IC={moon:_svg("<path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/>",0),sun:_svg("<circle cx='12' cy='12' r='5'/><line x1='12' y1='1' x2='12' y2='3'/><line x1='12' y1='21' x2='12' y2='23'/><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'/><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'/><line x1='1' y1='12' x2='3' y2='12'/><line x1='21' y1='12' x2='23' y2='12'/><line x1='4.22' y1='19.78' x2='5.64' y2='18.36'/><line x1='18.36' y1='5.64' x2='19.78' y2='4.22'/>",0),star:_svg("<polygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/>",1),book:_svg("<path d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20'/><path d='M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'/>",0),bookOpen:_svg("<path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/>",0),eye:_svg("<path d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/><circle cx='12' cy='12' r='3'/>",0),edit:_svg("<path d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'/>",0),trash:_svg("<polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/><line x1='10' y1='11' x2='10' y2='17'/><line x1='14' y1='11' x2='14' y2='17'/>",0),heart:_svg("<path d='M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'/>",0),heartFill:_svg("<path d='M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'/>",1),user:_svg("<path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/>",0),plus:_svg("<line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/>",0),trophy:_svg("<circle cx='12' cy='8' r='7'/><polyline points='8.21 13.89 7 23 12 20 17 23 15.79 13.88'/>",0),check:_svg("<polyline points='20 6 9 17 4 12'/>",0),checkCircle:_svg("<path d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/><polyline points='22 4 12 14.01 9 11.01'/>",0),refresh:_svg("<polyline points='23 4 23 10 17 10'/><polyline points='1 20 1 14 7 14'/><path d='M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15'/>",0),warn:_svg("<path d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/>",0),sparkle:_svg("<path d='M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z'/>",1),rocket:_svg("<path d='M4 13a8 8 0 0 1 7-7 8 8 0 0 1 7 7v3a2 2 0 0 1-2 2h-1l-1 3a2 2 0 0 1-2 1.5A2 2 0 0 1 10 21l-1-3H8a2 2 0 0 1-2-2v-3z'/><circle cx='12' cy='12' r='2.5'/><path d='M8.5 16.5 7 20M15.5 16.5 17 20'/>",0),flame:_svg("<path d='M12 12c2-2.96 0-7-1-8 0 3.038-1.773 4.741-3 6-1.226 1.26-2 3.24-2 5a6 6 0 1 0 12 0c0-1.532-1.056-3.94-2-5-1.786 3-2.791 3-4 2z'/>",0),flower:_svg("<ellipse cx='12' cy='6.6' rx='2.5' ry='3.4'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(72 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(144 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(216 12 12)'/><ellipse cx='12' cy='6.6' rx='2.5' ry='3.4' transform='rotate(288 12 12)'/>",1),fireworks:_svg("<line x1='12' y1='2' x2='12' y2='6'/><line x1='12' y1='18' x2='12' y2='22'/><line x1='2' y1='12' x2='6' y2='12'/><line x1='18' y1='12' x2='22' y2='12'/><line x1='4.9' y1='4.9' x2='7.8' y2='7.8'/><line x1='16.2' y1='16.2' x2='19.1' y2='19.1'/><line x1='4.9' y1='19.1' x2='7.8' y2='16.2'/><line x1='16.2' y1='7.8' x2='19.1' y2='4.9'/><circle cx='12' cy='12' r='2'/>",0),crystal:_svg("<circle cx='12' cy='10' r='7'/><path d='M9 21h6'/>",0),tent:_svg("<path d='M12 3 2 20h20L12 3z'/><path d='M12 8v12'/><path d='M7.5 20 12 12l4.5 8'/>",0),pen:_svg("<path d='M12 20h9'/><path d='M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z'/>",0),gear:_svg("<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'/>",0),file:_svg("<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/>",0),copy:_svg("<circle cx='12' cy='12' r='9' fill='none' stroke='currentColor' stroke-width='1.8'/><text x='12' y='16' text-anchor='middle' font-size='11' font-weight='700' fill='currentColor' stroke='none'>C</text>",0),lock:_svg("<rect x='3' y='11' width='18' height='11' rx='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/>",0)};
 const SPIN="<span class='spin'></span>";
 /* ===== Indikator loading tombol: nonaktifkan + spinner saat request jalan.
    Pola: setBtnBusy() menyimpan label lama & mengunci tombol; restoreBtn()
@@ -62,7 +62,7 @@ function saveSession(sess){_sess=sess||null;if(sess){localStorage.setItem("nara_
 function slugUsername(name){return String(name||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")||"user"}
 async function apiRequest(path,options){let o=options||{};o.headers=Object.assign({},o.headers||{});if(_sess&&_sess.token)o.headers["Authorization"]="Bearer "+_sess.token;if(o.body&&typeof o.body==="string"&&!o.headers["Content-Type"])o.headers["Content-Type"]="application/json";let r=await fetch(API_BASE+path,o);let j=null;try{j=await r.json()}catch(e){}if(r.status===401){saveSession(null);toast("Sesi habis. Masuk lagi.");openModal("loginModal")}if(!r.ok)throw new Error((j&&j.error)||("Gagal memuat data ("+r.status+")"));return j}
 function apiUploadCover(file,onProgress){return new Promise((resolve,reject)=>{let fd=new FormData();fd.append("file",file);let x=new XMLHttpRequest();x.open("POST",API_BASE+"/upload-cover");if(_sess&&_sess.token)x.setRequestHeader("Authorization","Bearer "+_sess.token);x.upload.onprogress=e=>{if(onProgress)onProgress(e.lengthComputable?Math.round(e.loaded/e.total*100):-1)};x.onload=()=>{let j=null;try{j=JSON.parse(x.responseText)}catch(e){}if(x.status>=200&&x.status<300&&j&&j.url)resolve(j.url);else reject(new Error((j&&j.error)||"Gagal mengunggah sampul."))};x.onerror=()=>reject(new Error("Gagal mengunggah sampul."));x.send(fd)})}
-function mapNovel(n){let revs=n.reviews||[];let rating=typeof n.avg_rating==="number"?n.avg_rating:(revs.length?revs.reduce((a,r)=>a+(+r.rating||0),0)/revs.length:0);return{id:n.id,title:n.title,author:n.author,author_id:n.author_id||null,author_username:n.author_username||null,genres:(n.genres&&n.genres.length?n.genres:[n.genre]),status:n.status==="Tamat"?"Tamat":"Ongoing",rating:Math.round(rating*10)/10,review_count:typeof n.review_count==="number"?n.review_count:revs.length,views:n.reads||0,chapters:typeof n.chapter_count==="number"?n.chapter_count:(n.chapters||[]).length,cover:n.cover_url||"",synopsis:n.synopsis||"",content:"",parts:null,created_at:n.created_at||null,updated_at:n.updated_at||null,publish_at:n.publish_at||null,is_mature:!!n.is_mature,pub_status:n.pub_status||"approved"}}
+function mapNovel(n){let revs=n.reviews||[];let rating=typeof n.avg_rating==="number"?n.avg_rating:(revs.length?revs.reduce((a,r)=>a+(+r.rating||0),0)/revs.length:0);return{id:n.id,title:n.title,author:n.author,author_id:n.author_id||null,author_username:n.author_username||null,genres:(n.genres&&n.genres.length?n.genres:[n.genre]),status:n.status==="Tamat"?"Tamat":"Ongoing",rating:Math.round(rating*10)/10,review_count:typeof n.review_count==="number"?n.review_count:revs.length,views:n.reads||0,chapters:typeof n.chapter_count==="number"?n.chapter_count:(n.chapters||[]).length,cover:n.cover_url||"",synopsis:n.synopsis||"",content:"",parts:null,created_at:n.created_at||null,updated_at:n.updated_at||null,publish_at:n.publish_at||null,is_mature:!!n.is_mature,is_premium:n.is_premium===true,is_owner:n.is_owner===true,pub_status:n.pub_status||"approved"}}
 function escHtml(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/`/g,'&#96;')}
 function escJsStr(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 function safeImgUrl(u){let s=String(u||'').trim();return /^https?:\/\/[^\s"'<>]+$/i.test(s)?s:''}
@@ -125,9 +125,9 @@ async function loadCoinBalance(){if(!currentAuthorId){coinBalance=null;diamondBa
 async function loadCoinPage(){let g=document.getElementById('coinGuest'),m=document.getElementById('coinMain');if(!currentUser){if(g)g.classList.remove('hidden');if(m)m.classList.add('hidden');return}if(g)g.classList.add('hidden');if(m)m.classList.remove('hidden');await loadCoinBalance();let big=document.getElementById('coinBalanceBig');if(big)big.textContent=coinBalance==null?"0":coinBalance;let dbig=document.getElementById('diamondBalanceBig');if(dbig)dbig.textContent=diamondBalance==null?"0":diamondBalance;try{let rows=await apiRequest("/api/coins/history");renderCoinHistory(rows)}catch(e){let box=document.getElementById('coinHistoryList');if(box)box.innerHTML='<p style="color:var(--muted)">Riwayat belum bisa dimuat — coba lagi sebentar lagi.</p>'}}
 function coinSourceLabel(s){return {mission_checkin:"Check-in harian",mission_read:"Misi baca 10 menit",referral_reward:"Hadiah undang teman",topup:"Top-up",purchase:"Buka bab"}[s]||s}
 function renderCoinHistory(rows){let box=document.getElementById('coinHistoryList');if(!box)return;if(!rows||!rows.length){box.innerHTML='<p style="color:var(--muted)">Belum ada riwayat. Selesaikan misi harian untuk dapat diamond gratis pertama.</p>';return}box.innerHTML=rows.map(r=>{let cur=r.currency==="diamond"?"diamond":"koin";return '<div class="ledger-row"><div><b>'+(r.amount>0?"+":"")+r.amount+' '+cur+'</b><div style="font-size:12px;color:var(--muted)">'+escHtml(coinSourceLabel(r.source))+'</div></div><span style="font-size:12px;color:var(--muted)">'+escHtml((r.created_at||"").slice(0,10))+'</span></div>'}).join('')}
-/* Top-up BELUM BISA: pembayaran masih dalam pengembangan. Tombol beli
+/* Top-up BELUM BISA: pembayaran belum tersedia. Tombol beli
    TIDAK BOLEH pura-pura checkout — selalu jawab jujur. */
-function topupSoon(amount){toast("Top-up Rp"+Number(amount).toLocaleString("id-ID")+" sedang dalam pengembangan. Diamond gratis tetap bisa didapat dari Misi Harian.")}
+function topupSoon(amount){toast("Top-up Rp"+Number(amount).toLocaleString("id-ID")+" belum tersedia saat ini. Diamond gratis tetap bisa didapat dari Misi Harian.")}
 
 /* ===== Misi Harian (hadiah DIAMOND sejak v=20261201n) =====
    Check-in = siklus 7 hari: hari 1,2,4,5,6 = 1 diamond; hari 3
@@ -220,7 +220,7 @@ document.getElementById('chatInput')?.addEventListener('keydown',e=>{if(e.key===
 function captureRef(){try{let q=new URLSearchParams(location.search);let r=q.get('ref');if(r&&/^[A-Za-z0-9-]{3,32}$/.test(r)){localStorage.setItem('nara_ref',r.toUpperCase())}}catch(e){}}
 async function attachReferralIfAny(){let rc=null;try{rc=localStorage.getItem("nara_ref")}catch(e){}if(!rc)return;try{await apiRequest("/api/referrals/attach",{method:"POST",body:JSON.stringify({ref_code:rc})})}catch(e){}try{localStorage.removeItem("nara_ref")}catch(e){}}
 async function publishDraft(id,btn){if(!confirm("Terbitkan novel ini? Setelah terbit, novel bisa dibaca semua orang."))return;if(!busyTake('pub-'+id))return;let old=setBtnBusy(btn,'Menerbitkan…');try{await apiRequest("/api/novels/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:"approved"})});toast("Novel diterbitkan!");await fetchNovels()}catch(e){restoreBtn(btn,old);toast("Gagal menerbitkan: "+e.message)}finally{busyDrop('pub-'+id)}}
-function openEditNovel(id){let n=userNovels.find(x=>x.id===id);if(!n){toast('Novel tidak ditemukan.');return}editingNovelId=id;editCoverFile=null;document.getElementById('eJudul').value=n.title||'';document.getElementById('eGenre').value=(n.genres||[]).join(', ');document.getElementById('eStatus').value=n.status==='Tamat'?'Tamat':'Berlanjut';document.getElementById('eSinopsis').value=n.synopsis||'';document.getElementById('eCover').value='';let pv=document.getElementById('eCoverPreview');if(n.cover){pv.src=n.cover;pv.style.display='block'}else{pv.style.display='none'}openModal('editNovelModal')}
+async function openEditNovel(id){let n=userNovels.find(x=>x.id===id);if(!n){toast('Novel tidak ditemukan.');return}editingNovelId=id;editCoverFile=null;document.getElementById('eJudul').value=n.title||'';document.getElementById('eGenre').value=(n.genres||[]).join(', ');document.getElementById('eStatus').value=n.status==='Tamat'?'Tamat':'Berlanjut';document.getElementById('eSinopsis').value=n.synopsis||'';document.getElementById('eCover').value='';let pv=document.getElementById('eCoverPreview');if(n.cover){pv.src=n.cover;pv.style.display='block'}else{pv.style.display='none'}openModal('editNovelModal');await loadPricingEditor(id)}
 function previewEditCover(ev){let f=ev.target.files&&ev.target.files[0];if(!f)return;if(f.size>5*1024*1024){toast('Sampul maksimal 5 MB.');ev.target.value='';return}editCoverFile=f;let pv=document.getElementById('eCoverPreview');pv.src=URL.createObjectURL(f);pv.style.display='block'}
 async function saveEditNovel(){if(!editingNovelId||!currentAuthorId){toast('Masuk dulu.');return}let btn=document.getElementById('saveEditBtn');if(saveEditNovel._busy)return;saveEditNovel._busy=true;btn.disabled=true;btn.innerHTML=SPIN+' Menyimpan...';try{let title=document.getElementById('eJudul').value.trim();let genres=document.getElementById('eGenre').value.split(',').map(x=>x.trim()).filter(Boolean);let synopsis=document.getElementById('eSinopsis').value.trim();let status=document.getElementById('eStatus').value==='Tamat'?'Tamat':'Berlanjut';if(!title){toast('Judul wajib diisi.');return}if(!genres.length){toast('Isi minimal 1 genre.');return}if(!synopsis){toast('Sinopsis wajib diisi.');return}let patch={author_id:currentAuthorId,title:title,genres:genres,synopsis:synopsis,novel_status:status};if(editCoverFile){setUpProgress('e',0);patch.cover_url=await apiUploadCover(editCoverFile,p=>setUpProgress('e',p))}await apiRequest('/api/novels/'+encodeURIComponent(editingNovelId),{method:'PATCH',body:JSON.stringify(patch)});toast('Novel berhasil diperbarui');closeModal('editNovelModal');await fetchNovels()}catch(e){toast('Gagal menyimpan: '+e.message)}finally{saveEditNovel._busy=false;btn.disabled=false;btn.textContent='Simpan Perubahan';hideUpProgress('e')}}
 async function openChapters(id){let n=userNovels.find(x=>x.id===id);if(!n){toast('Novel tidak ditemukan.');return}managingNovelId=id;managingNovel=n;editingChapterId=null;document.getElementById('chTitle').innerHTML=IC.bookOpen+' Bab — '+escHtml(n.title);resetChapterForm();document.getElementById('chapterList').innerHTML='<p style="color:var(--muted)">Memuat bab...</p>';openModal('chaptersModal');try{await fetchParts(n);renderChapterList()}catch(e){document.getElementById('chapterList').innerHTML='<p style="color:var(--muted)">Gagal memuat bab.</p>'}}
@@ -247,24 +247,190 @@ let novelsPromise=null;
 async function fetchNovels(){if(novelsPromise)return novelsPromise;novelsPromise=(async()=>{showNovelSkeletons();try{let j=await apiRequest("/api/novels?limit="+novelsLimit+"&offset=0");let n=normalizeNovelList(j);novels=(n.list||[]).map(mapNovel);novelsHasMore=n.has_more;novelsTotal=n.total;novelsOffset=0;await loadMineNovels();refreshMyNovels();novelsLoaded=true;novelsLoadError=""}catch(e){novelsLoaded=false;novelsLoadError=e.message||"";novelsPromise=null;toast("Gagal memuat novel: "+e.message);showNovelsError()}renderAll()})();return novelsPromise}
 async function loadMineNovels(){if(!currentAuthorId)return;try{let j=await apiRequest("/api/novels?mine=1&limit=100");let n=normalizeNovelList(j);let mine=(n.list||[]).map(mapNovel);let seen=new Set(novels.map(x=>x.id));mine.forEach(m=>{if(!seen.has(m.id)){novels.push(m);seen.add(m.id)}})}catch(e){/* draf tidak bisa dimuat: daftar publik tetap jalan */}}
 async function loadMoreNovels(btn){if(!novelsHasMore||loadMoreNovels._busy)return;loadMoreNovels._busy=true;if(btn){btn.disabled=true;btn.innerHTML=SPIN+" Memuat..."}try{let j=await apiRequest("/api/novels?limit="+novelsLimit+"&offset="+(novelsOffset+novelsLimit));let n=normalizeNovelList(j);let more=(n.list||[]).map(mapNovel);let seen=new Set(novels.map(x=>x.id));more.forEach(m=>{if(!seen.has(m.id))novels.push(m)});novelsOffset+=novelsLimit;novelsHasMore=n.has_more;novelsTotal=n.total;refreshMyNovels();renderAll()}catch(e){toast("Gagal memuat: "+e.message)}finally{loadMoreNovels._busy=false;if(btn){btn.disabled=false;btn.textContent="Muat lagi"}}}
-async function fetchParts(novel){let d=await apiRequest("/api/novels/"+encodeURIComponent(novel.id));novel.parts=(d.chapters||[]).map(c=>({id:c.id,title:c.title,text:c.content||""}));novel.content=novel.parts.length?novel.parts[0].text:"";novel.chapters=novel.parts.length;return novel}
+async function fetchParts(novel){let d=await apiRequest("/api/novels/"+encodeURIComponent(novel.id));if(d){novel.is_premium=d.is_premium===true;novel.is_owner=d.is_owner===true}novel.parts=(d.chapters||[]).map(c=>({id:c.id,title:c.title,text:c.content||""}));novel.content=novel.parts.length?novel.parts[0].text:"";novel.chapters=novel.parts.length;return novel}
 /* Reader per-bab: detail hanya mengambil metadata bab
    (judul + id), isi bab diambil satu per satu saat dibuka. */
-async function fetchPartsMeta(novel){let d=await apiRequest("/api/novels/"+encodeURIComponent(novel.id)+"?parts=meta");novel.parts=(d.chapters||[]).map(c=>({id:c.id,n:c.n,title:c.title,wc:(typeof c.word_count==="number"?c.word_count:null),text:""}));novel.chapters=novel.parts.length;return novel}
+async function fetchPartsMeta(novel){let d=await apiRequest("/api/novels/"+encodeURIComponent(novel.id)+"?parts=meta");if(d){novel.is_premium=d.is_premium===true;novel.is_owner=d.is_owner===true}novel.parts=(d.chapters||[]).map(c=>({id:c.id,n:c.n,title:c.title,wc:(typeof c.word_count==="number"?c.word_count:null),text:""}));novel.chapters=novel.parts.length;return novel}
 async function fetchChapter(novel,idx){
   let p=novel.parts[idx];if(!p)return null;
   if(p.text)return p;
-  let url=API_BASE+"/api/novels/"+encodeURIComponent(novel.id)+"/chapters/"+encodeURIComponent(p.id);
-  try{
-    let r=await fetch(url);let j=null;try{j=await r.json()}catch(e){}
-    if(!r.ok)throw new Error((j&&j.error)||("Gagal memuat bab ("+r.status+")"));
-    p.text=j.content||"";p.title=j.title||p.title;p.fromCache=false;
-    try{let c=await caches.open("nara-chapters-v1");c.put(url,new Response(JSON.stringify(j),{headers:{"Content-Type":"application/json"}}))}catch(e){}
-    return p;
-  }catch(e){
-    try{let c=await caches.open("nara-chapters-v1");let hit=await c.match(url);if(hit){let j=await hit.json();p.text=j.content||"";p.title=j.title||p.title;p.fromCache=true;return p}}catch(e2){}
-    throw e;
+  /* Kontrak: :n = nomor bab. Coba nomor dulu; bila server lama menjawab
+     404 (route lama memakai id bab), coba sekali lagi dengan id bab.
+     Fallback HANYA untuk 404 — jawaban 402/401 (terkunci/tamu) tidak
+     pernah di-fallback, supaya kunci tidak bisa dilewati. */
+  let auth=(_sess&&_sess.token?{"Authorization":"Bearer "+_sess.token}:{});
+  let tries=[API_BASE+"/api/novels/"+encodeURIComponent(novel.id)+"/chapters/"+(idx+1)];
+  if(p.id)tries.push(API_BASE+"/api/novels/"+encodeURIComponent(novel.id)+"/chapters/"+encodeURIComponent(p.id));
+  let lastErr=null;
+  for(let ti=0;ti<tries.length;ti++){
+    let url=tries[ti];
+    try{
+      let r=await fetch(url,{headers:auth});let j=null;try{j=await r.json()}catch(e){}
+      if(r.status===402||r.status===401){let err=new Error((j&&j.error)||(r.status===401?"Masuk dulu untuk membaca bab ini.":"Bab ini terkunci."));err.status=r.status;err.locked=true;err.coin_price=(j&&typeof j.coin_price==="number")?j.coin_price:null;err.diamond_price=(j&&typeof j.diamond_price==="number")?j.diamond_price:null;throw err}
+      if(r.status===404&&ti===0&&tries.length>1){continue}
+      if(!r.ok)throw new Error((j&&j.error)||("Gagal memuat bab ("+r.status+")"));
+      p.text=j.content||"";p.title=j.title||p.title;p.fromCache=false;
+      try{let c=await caches.open("nara-chapters-v1");c.put(url,new Response(JSON.stringify(j),{headers:{"Content-Type":"application/json"}}))}catch(e){}
+      return p;
+    }catch(e){
+      if(e&&(e.status===402||e.status===401))throw e;
+      lastErr=e;
+      if(ti===tries.length-1){
+        try{let c=await caches.open("nara-chapters-v1");let hit=await c.match(url);if(hit){let j=await hit.json();p.text=j.content||"";p.title=j.title||p.title;p.fromCache=true;return p}}catch(e2){}
+        throw lastErr;
+      }
+    }
   }
+  throw lastErr||new Error("Gagal memuat bab.");
+}
+/* ===== Novel premium: kunci bab (v=20261201w) =====
+   ATURAN KEPEMILIKAN — KERAS (user 2026-12-01 07:11 WIB):
+   gratis untuk pemilik HANYA bila server bilang begitu: flag
+   is_owner dari GET /api/novels/:id (atau daftar novel) dan flag
+   unlocked per bab dari GET /api/novels/:id/chapters. Frontend
+   TIDAK PERNAH membandingkan username / nama tampilan login dengan
+   nama penulis di client untuk menentukan gratis, dan TIDAK PERNAH
+   memakai label/badge (Admin KW dsb.) untuk akses gratis — akun
+   berlabel Admin KW yang bukan pemilik tetap melihat gembok dan
+   tetap harus bayar. Bila flag server tidak ada, anggap BUKAN
+   pemilik / bab TERKUNCI (fail-closed). Harga & status kunci selalu
+   dari server; client tidak pernah menebak harga atau mengarang
+   bab gratis. Bila endpoint kunci belum live, reader tetap bertanya
+   ke server lewat GET bab (200 = baca, 402/401 = layar kunci) —
+   server selalu penentu akhir. */
+let _locksState={}; /* novelId -> {loaded:true, unknown:true} */
+function isPremiumOwner(n){return !!(n&&n.is_owner===true)}
+function premiumLocks(n){if(!n)return[];if(!Array.isArray(n._locks))n._locks=[];return n._locks}
+function lockEntry(n,idx){let l=premiumLocks(n);for(let i=0;i<l.length;i++){if(l[i]&&l[i].number===(idx+1))return l[i]}return null}
+/* Tampilan daftar isi: fail-closed — tanpa data kunci, anggap terkunci. */
+function chapterLockedDisplay(n,idx){if(!n||n.is_premium!==true)return false;if(isPremiumOwner(n))return false;let e=lockEntry(n,idx);if(!e)return true;if(e.unlocked===true)return false;if(e.locked===false)return false;return true}
+/* Reader: hanya short-circuit bila server SUDAH bilang terkunci secara
+   eksplisit (locked:true). Bila data tidak ada / tidak lengkap, reader
+   tetap fetch ke server — server yang memutuskan (200/402/401). */
+function chapterKnownLocked(n,idx){if(!n||n.is_premium!==true)return false;if(isPremiumOwner(n))return false;let e=lockEntry(n,idx);return !!(e&&e.locked===true&&e.unlocked!==true)}
+function lockPriceText(e){if(!e)return"";let c=(typeof e.coin_price==="number"?e.coin_price:null);let d=(typeof e.diamond_price==="number"?e.diamond_price:null);if(c===null&&d===null)return"";let s=[];if(c!==null&&c>0)s.push("🪙 "+c+" koin");if(d!==null&&d>0)s.push("💎 "+d+" diamond");if(!s.length)return"Gratis";return s.join(" / ")}
+function chapterPriceNote(n,idx){if(!n||n.is_premium!==true)return"Gratis tanpa koin";let e=lockEntry(n,idx);if(!e)return"Gratis tanpa koin";let c=(typeof e.coin_price==="number"?e.coin_price:0);let d=(typeof e.diamond_price==="number"?e.diamond_price:0);if(e.unlocked===true&&(c>0||d>0))return"Sudah dibuka";if(c<=0&&d<=0)return"Gratis tanpa koin";let t=lockPriceText(e);return t||"Bab premium"}
+function premiumSummaryHTML(n){let st=_locksState[n.id];if(st&&st.unknown)return '<p style="color:var(--muted);font-size:13px">Info kunci bab belum bisa dimuat — ketuk bab untuk memeriksa.</p>';let locks=premiumLocks(n);if(!locks.length)return"";let free=0,paid=0;locks.forEach(e=>{let c=(typeof e.coin_price==="number"?e.coin_price:0),d=(typeof e.diamond_price==="number"?e.diamond_price:0);if(c>0||d>0)paid++;else free++});return '<p style="color:var(--muted);font-size:13px">🪙 Novel premium: '+free+' bab gratis • '+paid+' bab berbayar. Sekali dibuka, bab terbuka selamanya.</p>'}
+async function apiFetchRaw(path,options){let o=options||{};let h=Object.assign({},o.headers||{});if(_sess&&_sess.token)h["Authorization"]="Bearer "+_sess.token;if(o.body&&typeof o.body==="string"&&!h["Content-Type"])h["Content-Type"]="application/json";let r=await fetch(API_BASE+path,Object.assign({},o,{headers:h}));let j=null;try{j=await r.json()}catch(e){}return{status:r.status,ok:r.ok,json:j}}
+/* Daftar kunci bab: pakai fetch mentah (bukan apiRequest) supaya tamu
+   yang melihat daftar tidak dilempar ke modal login bila server
+   menjawab 401, dan supaya gagal-muat tidak menutup sesi. */
+async function loadChapterLocks(n){if(!n||n.is_premium!==true){n._locks=[];_locksState[n.id]={loaded:true,unknown:false};return[]}if(n._locks&&_locksState[n.id]&&_locksState[n.id].loaded)return n._locks;try{let r=await apiFetchRaw("/api/novels/"+encodeURIComponent(n.id)+"/chapters");if(!r.ok)throw new Error("chapters "+r.status);let rows=r.json;let list=Array.isArray(rows)?rows:(rows&&Array.isArray(rows.chapters)?rows.chapters:[]);n._locks=list.map(c=>({number:typeof c.number==="number"?c.number:0,title:c.title||"",coin_price:(typeof c.coin_price==="number"?c.coin_price:null),diamond_price:(typeof c.diamond_price==="number"?c.diamond_price:null),locked:c.locked===true?true:(c.locked===false?false:undefined),unlocked:c.unlocked===true?true:(c.unlocked===false?false:undefined)}));_locksState[n.id]={loaded:true,unknown:false}}catch(e){n._locks=n._locks||[];_locksState[n.id]={loaded:true,unknown:true}}return n._locks}
+function markChapterUnlocked(n,idx,coinPrice,diamondPrice){let e=lockEntry(n,idx);if(e){e.locked=false;e.unlocked=true;if(typeof coinPrice==="number")e.coin_price=coinPrice;if(typeof diamondPrice==="number")e.diamond_price=diamondPrice}else{premiumLocks(n).push({number:idx+1,title:"",coin_price:(typeof coinPrice==="number"?coinPrice:null),diamond_price:(typeof diamondPrice==="number"?diamondPrice:null),locked:false,unlocked:true})}}
+/* ===== Layar bab terkunci + buka kunci ===== */
+let _unlockTarget={novelId:null,idx:0,currency:"coin"};
+async function renderChapterLocked(n,idx,info){
+  info=info||lockEntry(n,idx)||{};
+  let coin=(typeof info.coin_price==="number"?info.coin_price:null);
+  let diamond=(typeof info.diamond_price==="number"?info.diamond_price:null);
+  let parts=n.parts||[];
+  let p=parts[idx]||{};
+  let guest=!currentUser||!currentAuthorId;
+  if(!guest){try{await loadCoinBalance()}catch(e){}}
+  let priceTxt=lockPriceText(info);
+  let body='';
+  if(guest){
+    body='<p style="line-height:1.6">Bab ini berbayar'+(priceTxt?' ('+escHtml(priceTxt)+')':'')+'. Masuk dulu untuk membukanya dengan koin atau diamond.</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn btn-p" onclick="openModal(\'loginModal\')">Masuk / Daftar</button></div><p style="color:var(--muted);font-size:13px">Belum punya akun? Daftar gratis — diamond bisa didapat dari Misi Harian.</p>';
+  }else{
+    let canCoin=coin!==null&&coin>0&&(coinBalance||0)>=coin;
+    let canDiamond=diamond!==null&&diamond>0&&(diamondBalance||0)>=diamond;
+    let btns='';
+    if(coin!==null&&coin>0)btns+='<button class="btn btn-p" '+(canCoin?"":"disabled")+' onclick="showUnlockModal('+idx+',\'coin\')">Buka dengan 🪙 '+coin+' koin</button>';
+    if(diamond!==null&&diamond>0)btns+='<button class="btn btn-p" '+(canDiamond?"":"disabled")+' onclick="showUnlockModal('+idx+',\'diamond\')">Buka dengan 💎 '+diamond+' diamond</button>';
+    if(!btns)btns='<p style="color:var(--muted)">Harga bab ini belum bisa dimuat — coba lagi sebentar lagi.</p>';
+    let short='';
+    if((coin!==null&&coin>0&&!canCoin)||(diamond!==null&&diamond>0&&!canDiamond))short='<p style="color:var(--muted);font-size:13px">Saldo kurang? Kumpulkan diamond gratis dari Misi Harian, atau top-up koin di halaman Koin.</p>';
+    body='<p style="line-height:1.6">Bab ini berbayar'+(priceTxt?' — '+escHtml(priceTxt):'')+'.</p><p style="color:var(--muted);font-size:13px">Saldomu: 🪙 '+(coinBalance==null?0:coinBalance)+' koin • 💎 '+(diamondBalance==null?0:diamondBalance)+' diamond</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">'+btns+'</div>'+short+'<p style="color:var(--muted);font-size:13px">Sekali dibuka, bab ini terbuka selamanya.</p>';
+  }
+  let navTop='<div class="reader-chapter-nav"><button class="btn btn-ghost" '+(idx<=0?'disabled':'')+' onclick="prevChapter()">\u2190 Sebelumnya</button><span>Bab '+(idx+1)+' dari '+parts.length+'</span><button class="btn btn-p" '+(idx>=parts.length-1?'disabled':'')+' onclick="nextChapter()">Berikutnya \u2192</button></div>';
+  document.getElementById("readerContent").innerHTML='<div class="reader-col"><div class="lock-screen"><div class="lock-ic">'+IC.lock+'</div><h2>Bab Terkunci</h2><p style="color:var(--muted)">'+escHtml(p.title||("Bab "+(idx+1)))+'</p><p style="font-weight:800;font-size:18px">'+escHtml(priceTxt||"Bab premium")+'</p>'+body+'</div>'+navTop+'</div>';
+  renderReaderToc(parts);
+  updateReaderProgress(parts.length);
+  applyReaderSettings();
+  let rm=document.querySelector('.reader-main');if(rm)rm.scrollTop=0;
+}
+function showUnlockModal(idx,currency){
+  let n=currentNovel;if(!n)return;
+  let e=lockEntry(n,idx)||{};
+  let coin=(typeof e.coin_price==="number"?e.coin_price:null);
+  let diamond=(typeof e.diamond_price==="number"?e.diamond_price:null);
+  _unlockTarget={novelId:n.id,idx:idx,currency:currency};
+  let price=currency==="coin"?coin:diamond;
+  let bal=currency==="coin"?(coinBalance==null?0:coinBalance):(diamondBalance==null?0:diamondBalance);
+  let unit=currency==="coin"?"koin":"diamond";
+  let icon=currency==="coin"?"🪙":"💎";
+  document.getElementById("unlockTitle").textContent="Buka Bab "+(idx+1);
+  document.getElementById("unlockBody").innerHTML='<p style="line-height:1.6">Buka <b>'+escHtml(((n.parts||[])[idx]||{}).title||("Bab "+(idx+1)))+'</b> dengan <b>'+icon+' '+(price==null?"?":price)+' '+unit+'</b>?</p><p style="color:var(--muted);font-size:13px">Saldomu sekarang: '+(currency==="coin"?("🪙 "+bal+" koin"):("💎 "+bal+" diamond"))+' • Sisa sesudah dibuka: '+(price==null?"?":Math.max(0,bal-price))+' '+unit+'.</p><p style="color:var(--muted);font-size:13px">Sekali dibuka, bab ini terbuka selamanya.</p>';
+  let cb=document.getElementById("unlockConfirmBtn");
+  cb.disabled=(price==null||bal<price);
+  cb.textContent="Ya, buka dengan "+icon+" "+(price==null?"?":price)+" "+unit;
+  openModal("unlockModal");
+}
+async function confirmUnlock(){
+  let t=_unlockTarget;let n=currentNovel;
+  if(!n||!t||t.novelId!==n.id)return;
+  let btn=document.getElementById("unlockConfirmBtn");
+  if(confirmUnlock._busy)return;confirmUnlock._busy=true;
+  let old=setBtnBusy(btn,"Membuka…");
+  try{
+    let r=await apiFetchRaw("/api/novels/"+encodeURIComponent(n.id)+"/chapters/"+(t.idx+1)+"/unlock",{method:"POST",body:JSON.stringify({currency:t.currency})});
+    let j=r.json||{};
+    if(r.status===401){closeModal("unlockModal");openModal("loginModal");toast("Sesi habis — masuk lagi untuk membuka bab ini.");return}
+    if(r.status===402){toast("Saldo tidak cukup untuk membuka bab ini.");return}
+    if(!r.ok)throw new Error((j&&j.error)||("Gagal membuka bab ("+r.status+")"));
+    if(typeof j.coin_balance==="number")coinBalance=j.coin_balance;
+    if(typeof j.diamond_balance==="number")diamondBalance=j.diamond_balance;
+    renderMenuBadges();
+    markChapterUnlocked(n,t.idx,(typeof j.coin_price==="number"?j.coin_price:undefined),(typeof j.diamond_price==="number"?j.diamond_price:undefined));
+    closeModal("unlockModal");
+    toast(j.already_unlocked?"Bab ini sudah terbuka.":"Bab terbuka! Selamat membaca.");
+    await openReader(t.idx);
+  }catch(e){toast(e.message||"Gagal membuka bab.")}
+  finally{confirmUnlock._busy=false;restoreBtn(btn,old)}
+}
+/* ===== Editor harga bab (dashboard penulis) =====
+   Seksi ini HANYA tampil bila server mengizinkan: GET pricing
+   dijawab sukses (endpoint ini pemilik saja — 403 = bukan pemilik,
+   seksi tetap tersembunyi). Tidak ada pengecekan pemilik di client. */
+async function loadPricingEditor(novelId){
+  let sec=document.getElementById("pricingSection");if(!sec)return;
+  sec.classList.add("hidden");
+  let n=userNovels.find(x=>x.id===novelId);if(!n)return;
+  try{
+    let d=await apiRequest("/api/novels/"+encodeURIComponent(novelId)+"/pricing");
+    let prices=(d&&d.prices)||{};
+    let count=n.chapters||0;
+    document.getElementById("ePremium").checked=d.is_premium===true;
+    let list=document.getElementById("ePriceList");
+    if(count>0){
+      let h="";
+      for(let i=1;i<=count;i++){
+        let v=(typeof prices[i]==="number"?prices[i]:(typeof prices[String(i)]==="number"?prices[String(i)]:0));
+        if(i<=5){h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="0" min="0" max="10" disabled><span>Gratis (wajib)</span></label>'}
+        else{h+='<label>Bab '+i+'<input type="number" id="price-ch-'+i+'" value="'+v+'" min="0" max="10"><span>koin</span></label>'}
+      }
+      list.innerHTML=h;
+    }else{
+      list.innerHTML='<p style="color:var(--muted)">Belum ada bab — tambah bab dulu, lalu atur harganya di sini.</p>';
+    }
+    sec.classList.remove("hidden");
+  }catch(e){/* bukan pemilik / endpoint belum live: seksi harga tetap tersembunyi */}
+}
+async function savePricing(){
+  if(!editingNovelId||!currentAuthorId){toast("Masuk dulu.");return}
+  let btn=document.getElementById("savePricingBtn");if(savePricing._busy)return;savePricing._busy=true;
+  let old=setBtnBusy(btn,"Menyimpan…");
+  try{
+    let n=userNovels.find(x=>x.id===editingNovelId);
+    let count=n?n.chapters||0:0;
+    let prices={};
+    for(let i=6;i<=count;i++){let el=document.getElementById("price-ch-"+i);let v=el?parseInt(el.value,10):0;if(isNaN(v))v=0;prices[i]=Math.max(0,Math.min(10,v))}
+    let isPremium=document.getElementById("ePremium").checked;
+    await apiRequest("/api/novels/"+encodeURIComponent(editingNovelId)+"/pricing",{method:"POST",body:JSON.stringify({is_premium:isPremium,prices:prices})});
+    toast("Harga bab disimpan.");
+    await fetchNovels();
+  }catch(e){toast("Gagal menyimpan harga: "+e.message)}
+  finally{savePricing._busy=false;restoreBtn(btn,old)}
 }
 async function loadMyLists(){if(!currentAuthorId)return;try{let b=await apiRequest("/api/bookmarks?author_id="+encodeURIComponent(currentAuthorId));bookmarks=(b&&b.novel_ids)||[];let l=await apiRequest("/api/likes?author_id="+encodeURIComponent(currentAuthorId));likes=(l&&l.novel_ids)||[]}catch(e){}try{let f=await apiRequest("/api/follows");followedAuthors=(f&&f.author_ids)||[]}catch(e){}try{let nt=await apiRequest("/api/notifications");notifications=Array.isArray(nt)?nt:[];updateNotifBadge()}catch(e){}try{await loadServerProgress()}catch(e){}}
 async function loadServerProgress(){let rows=await apiRequest("/api/progress");if(!Array.isArray(rows))return;let p={};try{p=JSON.parse(localStorage.getItem("nara_progress")||"{}")}catch(e){}rows.forEach(r=>{if(!r||!r.novel_id)return;p[r.novel_id]={ci:typeof r.chapter_index==="number"?r.chapter_index:0,cid:r.chapter_id||null}});try{localStorage.setItem("nara_progress",JSON.stringify(p))}catch(e){}}
@@ -438,7 +604,7 @@ function setGenre(g){currentGenreFilter=g;renderAll()}function addGenreSuggest(g
 function updateGenrePreview(){let v=document.getElementById('fGenre').value.split(',').map(s=>s.trim()).filter(Boolean);document.getElementById('genrePreview').innerHTML=v.map(x=>'<span class="tag">'+escHtml(x)+'</span>').join(' ')||'<span style="color:var(--muted);font-size:13px">Preview genre...</span>'}
 document.getElementById('fGenre')?.addEventListener('input',updateGenrePreview);
 function authorLink(n){if(n.author_username)return '<a class="author-link" href="/penulis/'+escHtml(n.author_username)+'" onclick="event.stopPropagation();openAuthor(\''+escHtml(n.author_username)+'\');return false;">'+escHtml(n.author)+'</a>';return escHtml(n.author)}
-function cardHTML(n){let g=(n.genres||[]).slice(0,2).map(x=>'<span class="tag">'+escHtml(x)+"</span>").join("")+((n.genres||[]).length>2?'<span class="tag">+'+((n.genres||[]).length-2)+"</span>":"");let extra="";if(n.pub_status==="draft")extra='<span class="status" style="bottom:34px;background:#6b7280">Draf</span>';else if(n.publish_at&&new Date(n.publish_at).getTime()>Date.now())extra='<span class="status" style="bottom:34px;background:#d97706">Terjadwal '+escHtml(n.publish_at.slice(0,10))+'</span>';else if(n.is_mature)extra='<span class="status" style="bottom:34px;background:#7c3aed">18+</span>';return '<div class="card" onclick="openDetail(\''+n.id+'\')"><div class="cover">'+coverHTML(n,"card")+'<span class="status '+(n.status==="Tamat"?"tamat":"")+'">'+escHtml(n.status)+'</span>'+extra+'</div><div class="card-body"><h3>'+escHtml(n.title)+'</h3><div class="author">oleh '+authorLink(n)+'</div><div class="tags">'+g+'</div><div class="meta"><span>'+(n.rating?IC.star+' '+n.rating+' • ':'')+IC.eye+" "+(n.views>=1000?(n.views/1000).toFixed(1)+"rb":n.views)+"</span><span>"+n.chapters+" Bab</span></div></div></div>"}
+function cardHTML(n){let g=(n.genres||[]).slice(0,2).map(x=>'<span class="tag">'+escHtml(x)+"</span>").join("")+((n.genres||[]).length>2?'<span class="tag">+'+((n.genres||[]).length-2)+"</span>":"");let extra="";if(n.pub_status==="draft")extra='<span class="status" style="bottom:34px;background:#6b7280">Draf</span>';else if(n.publish_at&&new Date(n.publish_at).getTime()>Date.now())extra='<span class="status" style="bottom:34px;background:#d97706">Terjadwal '+escHtml(n.publish_at.slice(0,10))+'</span>';else if(n.is_mature)extra='<span class="status" style="bottom:34px;background:#7c3aed">18+</span>';return '<div class="card" onclick="openDetail(\''+n.id+'\')"><div class="cover">'+coverHTML(n,"card")+'<span class="status '+(n.status==="Tamat"?"tamat":"")+'">'+escHtml(n.status)+'</span>'+extra+'</div><div class="card-body"><h3>'+escHtml(n.title)+'</h3>'+(n.is_premium===true?'<span class="tag premium-badge">🪙 Premium</span>':"")+'<div class="author">oleh '+authorLink(n)+'</div><div class="tags">'+g+'</div><div class="meta"><span>'+(n.rating?IC.star+' '+n.rating+' • ':'')+IC.eye+" "+(n.views>=1000?(n.views/1000).toFixed(1)+"rb":n.views)+"</span><span>"+n.chapters+" Bab</span></div></div></div>"}
 /* ===== Ticker info beranda =====
    Isi yang JUJUR saja:
    (a) info program royalti — program ini AKAN DATANG, belum ada satu pun
@@ -496,7 +662,7 @@ function renderTicker(){
   info.push('Kabar baik! Event berhadiah akan berubah menjadi sistem royalti — penulis terpilih dikontrak SB_Media dan dibayar dari pembaca.');
   info.push('Mulai nanti bukan cuma hadiah sekali menang: penulis terpilih dapat kontrak royalti dan penghasilan berkelanjutan.');
   info.push('Event lama segera berganti jadi pembagian royalti — tulis yang serius, kontrak hanya untuk penulis terpilih.');
-  info.push('Sistem baru sedang dalam pengembangan: royalti untuk penulis terpilih. Tidak semua novel dikunci koin — yang bagus tetap bisa dibaca gratis.');
+  info.push('Royalti untuk penulis terpilih. Tidak semua novel dikunci koin — yang bagus tetap bisa dibaca gratis.');
   /* --- (b2) Syarat pengajuan kontrak royalti (dari pemilik, koreksi
          2026-12-01 — MENGGANTIKAN "beberapa novel" yang salah): aturan
          PER NOVEL — minimal SATU novel sudah dibaca 1.000+ kali; tiap
@@ -517,7 +683,6 @@ function renderTicker(){
   info.push('Contoh gampangnya: punya 10 novel dan 3 sudah tembus 1.000 pembaca? 3 novel itu bisa diajukan kontrak — 7 sisanya tetap gratis sampai tembus target.');
   info.push('Sudah dikontrak pun tidak semua novel pakai koin: novel yang belum 1.000 pembaca tetap gratis sampai tembus target.');
   /* --- (c) Info program royalti --- */
-  info.push('Program Royalti Dalam Pengembangan — kontrak kerja sama royalti untuk penulis terpilih. Penerima pertama akan diumumkan di sini.');
   info.push('Tidak semua novel dikunci koin — penulis terpilih berkesempatan dikontrak SB_Media.');
   info.push('Tulis rutin dan raih pembaca — penulis terpopuler tampil di ticker ini.');
   info.push('Royalti bukan untuk semua orang — hanya penulis terpilih yang dikontrak. Buktikan lewat tulisanmu.');
@@ -527,13 +692,13 @@ function renderTicker(){
   let total=novelsTotal||(novelsLoaded?allNovels().length:0);
   if(total>0){
     let n=total.toLocaleString('id-ID');
-    info.push('Gratis tanpa koin — '+n+' novel bisa dibaca gratis.');
-    info.push('Baca sepuasnya tanpa koin: '+n+' novel gratis menantimu.');
+    info.push('Baca gratis — '+n+' novel, tidak semua berbayar.');
+    info.push('Baca sepuasnya: '+n+' novel menantimu, tidak semua berbayar.');
   } else {
-    info.push('Ratusan novel gratis tanpa koin.');
-    info.push('Baca sepuasnya tanpa koin — semua novel di sini gratis dibaca.');
+    info.push('Ratusan novel bisa dibaca gratis.');
+    info.push('Baca sepuasnya — tidak semua novel berbayar.');
   }
-  info.push('Tanpa koin, tanpa ribet — semua novel di sini gratis dibaca.');
+  info.push('Banyak novel gratis dibaca, tanpa koin.');
   /* --- (c) Ajakan menulis --- */
   info.push('Punya cerita? Terbitkan novel pertamamu gratis.');
   info.push('Ceritamu layak dibaca orang — terbitkan gratis di Nara Novel.');
@@ -581,7 +746,7 @@ function getProgress(id){try{let p=JSON.parse(localStorage.getItem("nara_progres
 function getProgressChapterId(id){try{let p=JSON.parse(localStorage.getItem("nara_progress")||"{}");let v=p?p[id]:null;if(v&&typeof v==="object")return v.cid||null;return null}catch(e){return null}}
 function progressIndexFor(novel){let cid=getProgressChapterId(novel.id);if(cid&&(novel.parts||[]).length){let i=novel.parts.findIndex(p=>p.id===cid);if(i>=0)return i}return getProgress(novel.id)}
 function saveProgress(id,ci,chapterId){try{let p=JSON.parse(localStorage.getItem("nara_progress")||"{}");p[id]={ci:ci,cid:chapterId||null};localStorage.setItem("nara_progress",JSON.stringify(p))}catch(e){}if(currentAuthorId){apiRequest("/api/progress",{method:"POST",keepalive:true,body:JSON.stringify({novel_id:id,chapter_id:chapterId||null,chapter_index:ci})}).catch(()=>{})}}
-async function openDetail(id){let n=allNovels().find(x=>x.id===id);if(!n)return;currentNovel=n;if(n.is_mature&&!matureOk[n.id]){showMatureGate(n);return}if(!_fromRoute)pushRoute('/novel/'+n.id);history.unshift({id:n.id,title:n.title,at:new Date().toLocaleString("id-ID")});history=history.slice(0,20);localStorage.setItem("nara_history",JSON.stringify(history));if(!n.parts){try{await fetchPartsMeta(n)}catch(e){try{await fetchParts(n)}catch(e2){}}}let bm=bookmarks.includes(n.id);let lk=likes.includes(n.id);let parts=(n.parts&&n.parts.length?n.parts:[{title:"Prolog / Bab 1",text:n.content}]);let lr=progressIndexFor(n);let hasProg=lr!==null&&lr>=0&&lr<parts.length;let lastTitle=hasProg?parts[lr].title:"";document.getElementById("detailContent").innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap">'+coverHTML(n,"detail")+'<div style="flex:1;min-width:220px"><h2 style="margin:0">'+escHtml(n.title)+'</h2>'+(n.is_mature?'<span class="tag">Konten dewasa (18+)</span>':"")+(n.pub_status==="draft"?'<span class="tag">Draf — hanya kamu yang bisa melihat</span>':"")+'<p style="color:var(--muted)">oleh <b>'+authorLink(n)+"</b> • "+escHtml(n.status)+'</p><div class="tags">'+(n.genres||[]).map(g=>'<span class="tag">'+escHtml(g)+"</span>").join("")+"</div><p>"+(n.rating?IC.star+" "+n.rating+" • ":"")+IC.eye+" "+n.views+" • "+n.chapters+' Bab • SB_Media</p><p style="line-height:1.6">'+escHtml(n.synopsis)+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" onclick="openReader('+(hasProg?lr:0)+')">'+IC.bookOpen+' '+(hasProg?'Lanjutkan: '+escHtml(lastTitle):'Mulai Baca')+'</button><button class="btn '+(bm?"btn-pink":"btn-ghost")+'" onclick="toggleBookmark(\''+n.id+',this\').then(()=>openDetail(\''+n.id+'\'))">'+(bm?IC.star+" Tersimpan":IC.heart+" Bookmark")+'</button><button class="btn '+(lk?"btn-pink":"btn-ghost")+'" onclick="toggleLike(\''+n.id+',this\').then(()=>openDetail(\''+n.id+'\'))">'+IC.heartFill+' Suka</button><button class="btn btn-ghost" id="followBtn" onclick="toggleFollow()">Ikuti Penulis</button><button class="btn btn-ghost" onclick="reportContent(\'novel\',\''+n.id+'\')">Laporkan</button></div>'+(hasProg?'<p style="color:var(--muted);font-size:13px;margin:10px 0 0">Terakhir dibaca: Bab '+(lr+1)+' dari '+parts.length+'</p>':'')+'</div></div><h3>Daftar Bagian ('+parts.length+')</h3><div id="detailChapterList"></div><div id="similarBox"></div><h3>Ulasan</h3><div id="reviewBox"></div><h3>Komentar</h3><div id="commentList"></div><div id="replyBar" style="display:none;margin-bottom:8px;font-size:13px;color:var(--muted)"></div><div style="display:flex;gap:8px"><input id="commentInput" placeholder="Tulis komentar... (butuh login)" style="flex:1;padding:10px;border-radius:999px;border:1px solid var(--line)"><button class="btn btn-p" id="commentSendBtn" onclick="addComment()">Kirim</button></div>';document.getElementById("detailChapterList").innerHTML=parts.map((p,i)=>{let wc=(typeof p.wc==="number")?p.wc:(p.text?p.text.trim().split(/\s+/).length:null);let read=lr!==null&&i<lr;let last=i===lr;let wcTxt=wc===null?'':wc+' kata';let marks=(last?' • Terakhir dibaca':'')+(read?' • Sudah dibaca':'');return '<div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:center;'+(last?'border-color:var(--purple);':'')+'" onclick="openReader('+i+')">'+(read?IC.checkCircle:(last?IC.bookOpen:IC.file))+'<div style="flex:1;min-width:0"><b>'+(i+1)+'. '+escHtml(p.title)+'</b><div style="font-size:12px;color:var(--muted)">'+(wcTxt+marks)+'</div></div></div>'}).join("");openModal("detailModal");renderComments(n.id);renderReviews(n.id);renderSimilar(n.id);updateFollowBtn(n)}
+async function openDetail(id){let n=allNovels().find(x=>x.id===id);if(!n)return;currentNovel=n;if(n.is_mature&&!matureOk[n.id]){showMatureGate(n);return}if(!_fromRoute)pushRoute('/novel/'+n.id);history.unshift({id:n.id,title:n.title,at:new Date().toLocaleString("id-ID")});history=history.slice(0,20);localStorage.setItem("nara_history",JSON.stringify(history));if(!n.parts){try{await fetchPartsMeta(n)}catch(e){try{await fetchParts(n)}catch(e2){}}}if(n.is_premium===true)await loadChapterLocks(n);let bm=bookmarks.includes(n.id);let lk=likes.includes(n.id);let parts=(n.parts&&n.parts.length?n.parts:[{title:"Prolog / Bab 1",text:n.content}]);let lr=progressIndexFor(n);let hasProg=lr!==null&&lr>=0&&lr<parts.length;let lastTitle=hasProg?parts[lr].title:"";document.getElementById("detailContent").innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap">'+coverHTML(n,"detail")+'<div style="flex:1;min-width:220px"><h2 style="margin:0">'+escHtml(n.title)+'</h2>'+(n.is_premium===true?'<span class="tag premium-badge">🪙 Premium</span>':"")+(n.is_mature?'<span class="tag">Konten dewasa (18+)</span>':"")+(n.pub_status==="draft"?'<span class="tag">Draf — hanya kamu yang bisa melihat</span>':"")+'<p style="color:var(--muted)">oleh <b>'+authorLink(n)+"</b> • "+escHtml(n.status)+'</p><div class="tags">'+(n.genres||[]).map(g=>'<span class="tag">'+escHtml(g)+"</span>").join("")+"</div><p>"+(n.rating?IC.star+" "+n.rating+" • ":"")+IC.eye+" "+n.views+" • "+n.chapters+' Bab • SB_Media</p><p style="line-height:1.6">'+escHtml(n.synopsis)+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" onclick="openReader('+(hasProg?lr:0)+')">'+IC.bookOpen+' '+(hasProg?'Lanjutkan: '+escHtml(lastTitle):'Mulai Baca')+'</button><button class="btn '+(bm?"btn-pink":"btn-ghost")+'" onclick="toggleBookmark(\''+n.id+',this\').then(()=>openDetail(\''+n.id+'\'))">'+(bm?IC.star+" Tersimpan":IC.heart+" Bookmark")+'</button><button class="btn '+(lk?"btn-pink":"btn-ghost")+'" onclick="toggleLike(\''+n.id+',this\').then(()=>openDetail(\''+n.id+'\'))">'+IC.heartFill+' Suka</button><button class="btn btn-ghost" id="followBtn" onclick="toggleFollow()">Ikuti Penulis</button><button class="btn btn-ghost" onclick="reportContent(\'novel\',\''+n.id+'\')">Laporkan</button></div>'+(hasProg?'<p style="color:var(--muted);font-size:13px;margin:10px 0 0">Terakhir dibaca: Bab '+(lr+1)+' dari '+parts.length+'</p>':'')+'</div></div><h3>Daftar Bagian ('+parts.length+')</h3>'+(n.is_premium===true?premiumSummaryHTML(n):"")+'<div id="detailChapterList"></div><div id="similarBox"></div><h3>Ulasan</h3><div id="reviewBox"></div><h3>Komentar</h3><div id="commentList"></div><div id="replyBar" style="display:none;margin-bottom:8px;font-size:13px;color:var(--muted)"></div><div style="display:flex;gap:8px"><input id="commentInput" placeholder="Tulis komentar... (butuh login)" style="flex:1;padding:10px;border-radius:999px;border:1px solid var(--line)"><button class="btn btn-p" id="commentSendBtn" onclick="addComment()">Kirim</button></div>';document.getElementById("detailChapterList").innerHTML=parts.map((p,i)=>{let wc=(typeof p.wc==="number")?p.wc:(p.text?p.text.trim().split(/\s+/).length:null);let read=lr!==null&&i<lr;let last=i===lr;let wcTxt=wc===null?'':wc+' kata';let marks=(last?' • Terakhir dibaca':'')+(read?' • Sudah dibaca':'');let lk=chapterLockedDisplay(n,i);let le=lk?lockEntry(n,i):null;let leAny=lockEntry(n,i);let opened=!lk&&n.is_premium===true&&leAny&&leAny.unlocked===true&&((typeof leAny.coin_price==="number"&&leAny.coin_price>0)||(typeof leAny.diamond_price==="number"&&leAny.diamond_price>0));let priceTxt=lk?(' • '+escHtml(lockPriceText(le)||'Terkunci')):(opened?' • Sudah dibuka':'');return '<div style="padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:center;'+(last?'border-color:var(--purple);':'')+'" onclick="openReader('+i+')">'+(lk?IC.lock:(read?IC.checkCircle:(last?IC.bookOpen:IC.file)))+'<div style="flex:1;min-width:0"><b>'+(i+1)+'. '+escHtml(p.title)+'</b><div style="font-size:12px;color:var(--muted)">'+(wcTxt+marks+priceTxt)+'</div></div></div>'}).join("");openModal("detailModal");renderComments(n.id);renderReviews(n.id);renderSimilar(n.id);updateFollowBtn(n)}
 /* ===== Pengaturan reader (tersimpan di perangkat) =====
    Desktop (≥1024px): font dasar 19.5px, kolom 780px, sidebar Daftar Isi.
    HP: font dasar 17.5px, lebar penuh, Daftar Isi jadi drawer.
@@ -642,7 +807,7 @@ function toggleReaderToc(force){
 }
 function renderReaderToc(parts){
   let box=document.getElementById('readerTocList');if(!box)return;
-  box.innerHTML=(parts||[]).map((p,i)=>'<button class="reader-toc-item'+(i===currentChapter?' on':'')+'" onclick="openReader('+i+');toggleReaderToc(false)"><span class="toc-num">'+(i+1)+'.</span>'+escHtml(p.title)+'</button>').join('')||'<p style="color:var(--muted)">Belum ada bab.</p>';
+  box.innerHTML=(parts||[]).map((p,i)=>{let lk=chapterLockedDisplay(currentNovel,i);let e=lk?lockEntry(currentNovel,i):null;return '<button class="reader-toc-item'+(i===currentChapter?' on':'')+'" onclick="openReader('+i+');toggleReaderToc(false)"><span class="toc-num">'+(i+1)+'.</span>'+escHtml(p.title)+(lk?' <span style="color:var(--muted);font-size:12px">'+IC.lock+' '+escHtml(lockPriceText(e)||'Terkunci')+'</span>':'')+'</button>'}).join('')||'<p style="color:var(--muted)">Belum ada bab.</p>';
 }
 function updateReaderProgress(total){
   let pct=total?Math.round((currentChapter+1)/total*100):0;
@@ -665,9 +830,11 @@ async function openReader(ci=0){
     if(routePath().indexOf('/baca/')===0)replaceRoute('/baca/'+currentNovel.id+'/'+currentChapter);
     else pushRoute('/baca/'+currentNovel.id+'/'+currentChapter);
   }
+  await loadChapterLocks(currentNovel);
   let p=parts[currentChapter]||parts[0];
-  // Simpan progres SEGERA saat bab dibuka — jangan tunggu isi bab termuat.
-  saveProgress(currentNovel.id,currentChapter,p&&p.id);
+  // Progres HANYA disimpan bila bab benar-benar terbuka dibaca (di akhir
+  // openReader, sesudah isi termuat) — bab terkunci tidak boleh jadi
+  // "terakhir dibaca", supaya Lanjutkan tidak mentok di layar kunci.
   // Render shell reader dulu (TOC + pengaturan + skeleton "Memuat bab…")
   // supaya tidak ada jeda isi bab lama saat bab baru dimuat, dan supaya
   // TOC/pengaturan tetap ada walau pemuatan bab gagal.
@@ -675,13 +842,15 @@ async function openReader(ci=0){
   updateReaderProgress(parts.length);
   applyReaderSettings();
   let navTop='<div class="reader-chapter-nav"><button class="btn btn-ghost" '+(currentChapter<=0?'disabled':'')+' onclick="prevChapter()">\u2190 Sebelumnya</button><span>Bab '+(currentChapter+1)+' dari '+parts.length+'</span><button class="btn btn-p" '+(currentChapter>=parts.length-1?'disabled':'')+' onclick="nextChapter()">Berikutnya \u2192</button></div>';
-  let headHtml='<span class="badge">'+escHtml(currentNovel.title)+'</span><h2>'+escHtml(p.title)+'</h2><p class="reader-meta">oleh '+escHtml(currentNovel.author)+' \u2022 '+escHtml((currentNovel.genres||[]).join(", "))+' \u2022 Gratis tanpa koin</p>'+navTop;
+  let headHtml='<span class="badge">'+escHtml(currentNovel.title)+'</span><h2>'+escHtml(p.title)+'</h2><p class="reader-meta">oleh '+escHtml(currentNovel.author)+' \u2022 '+escHtml((currentNovel.genres||[]).join(", "))+' \u2022 '+escHtml(chapterPriceNote(currentNovel,currentChapter))+'</p>'+navTop;
   document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader" id="readerText"><p style="color:var(--muted)">Memuat bab\u2026</p></div>'+navTop+'</div>';
   openModal("readerModal");
   let rm0=document.querySelector('.reader-main');if(rm0)rm0.scrollTop=0;
+  if(chapterKnownLocked(currentNovel,currentChapter)){await renderChapterLocked(currentNovel,currentChapter,lockEntry(currentNovel,currentChapter));return}
   let offline=false;
   try{await fetchChapter(currentNovel,currentChapter);p=parts[currentChapter]}
   catch(e){
+    if(e&&(e.status===402||e.status===401)){let le2=lockEntry(currentNovel,currentChapter);if(e.status===402&&le2){if(typeof e.coin_price==="number")le2.coin_price=e.coin_price;if(typeof e.diamond_price==="number")le2.diamond_price=e.diamond_price}await renderChapterLocked(currentNovel,currentChapter,le2||{coin_price:e.coin_price,diamond_price:e.diamond_price});return}
     toast("Gagal memuat bab: "+e.message);
     if(!p.text){
       document.getElementById("readerContent").innerHTML='<div class="reader-col">'+headHtml+'<div class="reader"><p style="color:var(--muted)">Bab tidak bisa dimuat. Periksa koneksi lalu coba lagi.</p><p><button class="btn btn-p" onclick="openReader('+currentChapter+')">Coba lagi</button></p></div>'+navTop+'</div>';
@@ -691,6 +860,8 @@ async function openReader(ci=0){
   if(p.fromCache)offline=true;
   if(lastReadNovelId!==currentNovel.id){lastReadNovelId=currentNovel.id;apiRequest("/api/reads/"+encodeURIComponent(currentNovel.id),{method:"POST"}).then(()=>{currentNovel.views=(currentNovel.views||0)+1}).catch(()=>{})}
   document.getElementById("readerContent").innerHTML='<div class="reader-col">'+(offline?'<p style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 14px;font-size:13px">Mode offline \u2014 bab ini ditampilkan dari simpanan di perangkatmu.</p>':"")+headHtml+'<div class="reader" id="readerText">'+(p.text||"").split(/\n\s*\n/).map(function(q){return '<p>'+escHtml(q).replace(/\n/g,"<br>")+'</p>'}).join('')+'</div>'+navTop+'</div>';
+  if(currentNovel.is_premium===true)markChapterUnlocked(currentNovel,currentChapter);
+  saveProgress(currentNovel.id,currentChapter,p&&p.id);
   updateReaderProgress(parts.length);
   applyReaderSettings();
   let rm=document.querySelector('.reader-main');if(rm)rm.scrollTop=0;
