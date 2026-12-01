@@ -386,22 +386,22 @@ body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat c
 @keyframes frameShine{0%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(560%) skewX(-20deg)}}
 .avatar-frame-wrap.frame-glow .avatar-frame{filter:drop-shadow(0 0 5px rgba(255,210,80,.75))}
 .avatar-frame-wrap.frame-glow-strong .avatar-frame{filter:drop-shadow(0 0 9px rgba(255,210,80,.95)) drop-shadow(0 0 18px rgba(255,180,0,.5))}
-/* ===== Api VIP 10 — HANYA level 10, bukan level lain =====
-   Tiga lidah api (SVG, bukan emoji) yang menjilat dari mahkota di
-   atas bingkai + 2 bara yang naik. Api naik ~36% tinggi avatar di
-   atas bingkai — masih di zona mahkota, jadi tidak menabrak layout
-   (picker sudah punya padding atas 48px; halaman penulis/Akun
-   memang sudah dilewati mahkota frame). */
-.frame-flames{position:absolute;left:50%;bottom:76%;transform:translateX(-50%);width:98%;height:66%;pointer-events:none;z-index:5;display:flex;align-items:flex-end;justify-content:center;gap:4%}
-.frame-flames .flame{flex:0 0 auto;transform-origin:50% 100%;animation:flameFlicker .8s ease-in-out infinite alternate}
-.frame-flames .flame.f1{width:30%;height:78%;animation-delay:-.2s}
-.frame-flames .flame.f2{width:38%;height:100%}
-.frame-flames .flame.f3{width:30%;height:84%;animation-delay:-.45s}
+/* ===== Cincin api VIP 10 — HANYA level 10 (gaya BIGO) =====
+   Pelajaran dari YouTube/BIGO: api membungkus SELURUH lingkaran
+   bingkai (cincin api tebal, bukan cuma 3 lidah di atas). 10 lidah
+   api di sekeliling avatar (tebal ~1/3 diameter), cincin berputar
+   pelan (swirl) + tiap lidah berkedip beda + bara naik. Warna api
+   BIGO: merah-oranye luar, inti kuning-oranye terang. */
+.frame-fire-ring{position:absolute;left:50%;top:50%;width:150%;height:150%;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
+.frame-fire-spin{position:absolute;inset:0;animation:fireRingSpin 16s linear infinite;filter:drop-shadow(0 0 6px rgba(255,110,0,.75))}
+@keyframes fireRingSpin{to{transform:rotate(360deg)}}
+.fr-flame{position:absolute;width:17%;height:24%;margin:-12% 0 0 -8.5%}
+.fr-flame svg{width:100%;height:100%;display:block;transform-origin:50% 100%;animation:flameFlicker .8s ease-in-out infinite alternate}
 @keyframes flameFlicker{from{transform:scaleY(1) skewX(-2deg)}to{transform:scaleY(1.14) skewX(2.5deg)}}
-.frame-flames .ember{position:absolute;width:10%;aspect-ratio:1;border-radius:50%;background:#fde68a;box-shadow:0 0 6px 2px rgba(253,230,138,.9);animation:emberRise 1.6s linear infinite}
-.frame-flames .ember.e1{left:24%;bottom:55%}
-.frame-flames .ember.e2{left:64%;bottom:40%;animation-delay:.8s}
-.frame-flames .ember.e3{left:45%;bottom:65%;animation-delay:1.2s}
+.frame-fire-ring .ember{position:absolute;width:6%;aspect-ratio:1;border-radius:50%;background:#fde68a;box-shadow:0 0 6px 2px rgba(253,230,138,.9);animation:emberRise 1.8s linear infinite}
+.frame-fire-ring .ember.e1{left:32%;top:10%}
+.frame-fire-ring .ember.e2{left:62%;top:4%;animation-delay:.8s}
+.frame-fire-ring .ember.e3{left:47%;top:0%;animation-delay:1.2s}
 @keyframes emberRise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-200%);opacity:0}}
 .lock-screen{text-align:center;padding:20px 8px}
 .lock-screen .lock-ic{width:64px;height:64px;margin:0 auto 8px;color:var(--purple)}
