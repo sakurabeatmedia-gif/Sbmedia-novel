@@ -366,6 +366,13 @@ function routeInitial(){
      callback sempat membacanya (regresi dari fitur tetap-di-halaman-terakhir). */
   let oauthPending=false;
   try{let _q=new URLSearchParams(location.search);oauthPending=_q.has('code')||_q.has('error');}catch(e){}
+  /* Kelas oauth-pending di <html> (dipasang skrip inline di <head>) juga
+     menandakan callback OAuth: handleGoogleCallback memanggil cleanUrl()
+     secara SINKRON di jalur kembali-dini (error / state tak cocok) SEBELUM
+     routeInitial sempat membaca query — tanpa cek kelas ini, cabang di
+     bawah dilewati dan overlay tidak pernah dihapus (halaman tertahan di
+     balik "Memuat…" sampai timeout 10 detik). */
+  try{if(document.documentElement.classList.contains('oauth-pending'))oauthPending=true;}catch(e){}
   let saved=null;
   try{saved=sessionStorage.getItem('nara_route');sessionStorage.removeItem('nara_route');}catch(e){}
   if(saved&&!oauthPending){replaceRoute(saved);}
@@ -381,10 +388,22 @@ function routeInitial(){
     let last=readLastRoute();
     let target=(last&&last!=='/beranda'&&isRestorableRoute(last))?last:'/beranda';
     let tsegs=target.split('/').filter(Boolean);
+    /* Kilas Beranda: overlay inline di <head> menyembunyikan konten statis
+       sampai halaman tujuan ter-render — hapus kelasnya DI SINI, dalam tugas
+       sinkron yang sama SETELAH renderRoute, supaya tidak ada paint di
+       antaranya yang menampilkan Beranda. Jangan dihapus di
+       handleGoogleCallback (jalan SEBELUM routeInitial). */
+    let _reveal=function(){try{document.documentElement.classList.remove('oauth-pending');}catch(e){}};
+    /* Bila query sudah dibersihkan lebih dulu oleh cleanUrl() (jalur
+       kembali-dini), aman mengganti URL ke target — tidak ada query yang
+       harus dilindungi lagi. Bila query masih ada, JANGAN sentuh history. */
+    let _queryGone=true;
+    try{let _q2=new URLSearchParams(location.search);_queryGone=!_q2.has('code')&&!_q2.has('error');}catch(e){}
+    if(_queryGone){replaceRoute(target);}
     if((tsegs[0]==='novel'||tsegs[0]==='baca')&&!novelsLoaded){
-      fetchNovels().then(()=>{saveLastRoute(target);renderRoute(target);});
+      fetchNovels().then(()=>{saveLastRoute(target);renderRoute(target);_reveal();});
     }else{
-      renderRoute(target);
+      renderRoute(target);_reveal();
     }
     return;
   }
