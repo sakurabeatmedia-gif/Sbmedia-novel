@@ -1096,6 +1096,27 @@ async function authorVipState(authorId: string): Promise<VipState> {
   }
 }
 
+/* ---- Sampul nama manual (kolom authors.name_cover) ----
+   Diberikan admin dari CMS (panel Sampul Nama) — override atas
+   sampul otomatis dari VIP/status. NULL = tidak ada override.
+   Pra-migrasi (kolom belum ada): PostgREST menolak select kolom
+   tak dikenal — tangkap dan kembalikan null, jangan gagalkan
+   seluruh respons. */
+async function authorNameCover(authorId: string): Promise<string | null> {
+  try {
+    const rows = await sbServiceJson(
+      "authors?select=name_cover&id=eq." +
+        encodeURIComponent(authorId),
+    ) as Record<string, unknown>[];
+    const v = rows && rows[0]
+      ? String((rows[0] as Record<string, unknown>).name_cover || "")
+      : "";
+    return v || null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 function unauthorized(origin: string): Response {
   return json({ error: "Sesi habis. Masuk lagi." }, 401, origin);
 }
@@ -4145,10 +4166,20 @@ async function handler(request: Request): Promise<Response> {
     ) {
       const session = await requireAuth(request);
       if (!session) return unauthorized(origin);
-      const meRows = await sbServiceJson(
-        "authors?select=id,username,display_name,bio,avatar_url,banner_url,email,google_id&id=eq." +
-          encodeURIComponent(session.author_id),
-      ) as Record<string, unknown>[];
+      // name_cover ikut di-select; pra-migrasi (kolom belum ada)
+      // select gagal — ulangi tanpa kolom itu, name_cover = null.
+      let meRows: Record<string, unknown>[] | null = null;
+      try {
+        meRows = await sbServiceJson(
+          "authors?select=id,username,display_name,bio,avatar_url,banner_url,email,google_id,name_cover&id=eq." +
+            encodeURIComponent(session.author_id),
+        ) as Record<string, unknown>[];
+      } catch (_e) {
+        meRows = await sbServiceJson(
+          "authors?select=id,username,display_name,bio,avatar_url,banner_url,email,google_id&id=eq." +
+            encodeURIComponent(session.author_id),
+        ) as Record<string, unknown>[];
+      }
       const a = meRows && meRows[0] ? meRows[0] : null;
       if (!a) return json({ error: "Akun tidak ditemukan." }, 404, origin);
       const vip = await authorVipState(session.author_id);
@@ -4165,6 +4196,7 @@ async function handler(request: Request): Promise<Response> {
           vip_level: vip.vip_level,
           total_topup_rp: vip.total_topup_rp,
           avatar_border: vip.avatar_border,
+          name_cover: (a.name_cover as string) || null,
           vip_next: vipNextFor(
             vip.vip_level,
             vip.total_topup_rp,
@@ -5433,6 +5465,7 @@ async function handler(request: Request): Promise<Response> {
             badge: aBadges.get(String(rows[0].id)) || "pengguna",
             vip_level: aVip.vip_level,
             avatar_border: aVip.avatar_border,
+            name_cover: await authorNameCover(String(rows[0].id)),
           },
           200,
           origin,
@@ -5472,6 +5505,7 @@ async function handler(request: Request): Promise<Response> {
         badge: aBadge,
         vip_level: aVip.vip_level,
         avatar_border: aVip.avatar_border,
+        name_cover: await authorNameCover(String(a.id)),
       }, 200, origin);
     }
 
