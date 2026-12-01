@@ -532,9 +532,9 @@ function renderRoute(path){
     if(parts[0]==='penulis'&&parts[1]){go('penulis');openAuthor(parts[1]);return;}
     if(parts[0]==='baca'&&parts[1]){
       go('beranda');
-      let n=allNovels().find(x=>x.id===parts[1]);
+      let n=allNovels().find(x=>x.id===parts[1])||(searchResults||[]).find(x=>x.id===parts[1]);
       if(n){currentNovel=n;openReader(parts[2]?parseInt(parts[2],10)||0:0);}
-      else toast('Novel tidak ditemukan.');
+      else{apiRequest('/api/novels/'+encodeURIComponent(parts[1])).then(j=>{if(j&&j.id){let one=mapNovel(j);if(!allNovels().some(x=>x.id===one.id))novels.push(one);currentNovel=one;openReader(parts[2]?parseInt(parts[2],10)||0:0);}else toast('Novel tidak ditemukan.');}).catch(()=>toast('Novel tidak ditemukan.'));}
       return;
     }
     if(ROUTE_PAGES.indexOf(parts[0])>=0){go(parts[0]);return;}
