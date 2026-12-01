@@ -275,6 +275,34 @@ set is_premium = true
 where id = '289eeec6-d1b2-4274-90cd-9fd243d895a4';
 
 -- ============================================================
+-- 9. Harga novel "Surat Pindah yang Tak Terkirim" (novel 2,
+--    novel pembanding / seed)
+--    id 96e4f542-6a95-43b2-b04a-7c12344cc1b6,
+--    penulis Rangga Saputra
+--    (id 668ecc56-569c-4606-8462-c016320fbab4), 22 bab.
+--    Bab 1-5 gratis, 6-10 = 1 koin, 11-22 = 2 koin.
+--    Bayar diamond = 3x harga koin (3 / 6 diamond).
+-- ============================================================
+update public.chapters
+set coin_price = 0
+where novel_id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6'
+  and chapter_number <= 5;
+
+update public.chapters
+set coin_price = 1
+where novel_id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6'
+  and chapter_number between 6 and 10;
+
+update public.chapters
+set coin_price = 2
+where novel_id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6'
+  and chapter_number between 11 and 22;
+
+update public.novels
+set is_premium = true
+where id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6';
+
+-- ============================================================
 -- VERIFIKASI (jalankan terpisah SETELAH migrasi dieksekusi
 -- di SQL Editor — JANGAN gabung ke file eksekusi utama bila
 -- dijalankan sebagai satu query; query di bawah hanya
@@ -290,6 +318,18 @@ where id = '289eeec6-d1b2-4274-90cd-9fd243d895a4';
 -- -- 2. Novel sudah premium:
 -- select id, title, is_premium from public.novels
 -- where id = '289eeec6-d1b2-4274-90cd-9fd243d895a4';
+-- -- harus 1 baris, is_premium = true
+--
+-- -- 2b. Harga per bab novel 2 (harus 22 baris:
+-- --    bab 1-5 = 0, 6-10 = 1, 11-22 = 2):
+-- select chapter_number, coin_price
+-- from public.chapters
+-- where novel_id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6'
+-- order by chapter_number;
+--
+-- -- 2c. Novel 2 sudah premium:
+-- select id, title, is_premium from public.novels
+-- where id = '96e4f542-6a95-43b2-b04a-7c12344cc1b6';
 -- -- harus 1 baris, is_premium = true
 --
 -- -- 3. Jumlah unlock (harus 0 sebelum ada yang membeli):
