@@ -1,0 +1,418 @@
+
+*{box-sizing:border-box}:root{--purple:#7c3aed;--pink:#ec4899;--bg:#fff7fb;--card:#fff;--text:#1e1b2e;--muted:#6b7280;--line:#f1e6f5}
+body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--text)}
+body{background:radial-gradient(720px 340px at 12% -40px,rgba(124,58,237,.08),rgba(124,58,237,0) 70%),radial-gradient(620px 300px at 88% -30px,rgba(236,72,153,.07),rgba(236,72,153,0) 70%),var(--bg)}
+body.dark{background:radial-gradient(720px 340px at 12% -40px,rgba(139,92,246,.14),rgba(139,92,246,0) 70%),radial-gradient(620px 300px at 88% -30px,rgba(236,72,153,.10),rgba(236,72,153,0) 70%),var(--bg)}
+body.dark{--bg:#17121f;--card:#241a33;--text:#f5f0ff;--muted:#b8a8cc;--line:#3a2a4d;color-scheme:dark}
+a{color:inherit;text-decoration:none}button{cursor:pointer;font-family:inherit;color:inherit}
+/* Header: background PEKAT + z-index di atas slot iklan in-page
+   (Monetag menyisipkan elemen iklan yang dulu menutupi header/
+   nav di HP). Vignette overlay tetap milik jaringan iklan dan
+   tidak bisa diatur dari sini — yang diperbaiki adalah header
+   tidak lagi tertutup elemen iklan biasa di halaman. */
+header{position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--line)}
+.topbar{max-width:1360px;margin:auto;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-size:24px;font-weight:900}.logo span{color:var(--purple)}
+nav{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{border:0;background:transparent;padding:9px 13px;border-radius:999px;font-weight:700;font-size:14px}nav button.active,nav button:hover{background:#f3e8ff;color:var(--purple)}
+.search{flex:1;min-width:140px;display:flex;background:#f8f2ff;border:1px solid var(--line);border-radius:999px;overflow:hidden}body.dark .search{background:#2e2142}.search input{flex:1;border:0;outline:0;padding:10px 14px;background:transparent;color:var(--text)}.search button{border:0;background:var(--purple);color:#fff;padding:0 16px;font-weight:800}input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.btn{border:0;border-radius:999px;padding:10px 18px;font-weight:800}.btn-p{background:var(--purple);color:#fff}.btn-pink{background:var(--pink);color:#fff}.btn-ghost{background:#fff;border:1px solid var(--line)}body.dark .btn-ghost{background:#2e2142}
+main{max-width:1360px;margin:auto;padding:16px 18px 60px}
+.banner{position:relative;border-radius:22px;overflow:hidden;height:380px;background:#221233}.banner-track{display:flex;transition:transform .6s ease;height:100%}.slide{min-width:100%;position:relative}.slide img{width:100%;height:100%;object-fit:cover}.slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.45) 55%,rgba(0,0,0,.05))}.slide-content{position:absolute;z-index:2;left:72px;top:50%;transform:translateY(-50%);max-width:560px;color:#fff}.badge{display:inline-block;background:var(--pink);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:900}.slide-content h2{font-size:36px;line-height:1.05;margin:12px 0 10px}.slide-content p{line-height:1.5}.slide-actions{display:flex;gap:10px;flex-wrap:wrap}
+.banner-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#1e1b2e;font-size:20px}.prev{left:14px}.next{right:14px}.dots{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:3}.dots button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.5)}.dots button.on{background:#fff;width:28px;border-radius:999px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}.stat b{font-size:22px;display:block}.stat span{color:var(--muted);font-size:13px}
+.section{margin:26px 0}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.section-head h2{margin:0;font-size:22px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(6,1fr)}
+@media(max-width:1200px){.grid{grid-template-columns:repeat(5,1fr)}}@media(max-width:1020px){.grid{grid-template-columns:repeat(4,1fr)}}@media(max-width:720px){.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:480px){.grid{grid-template-columns:repeat(2,1fr)}.slide-content h2{font-size:26px}.banner{height:340px}.stats{grid-template-columns:repeat(2,1fr)}.page-head-banner{height:150px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer}.card:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(124,58,237,.18)}.cover{position:relative;aspect-ratio:2/3;overflow:hidden;background:linear-gradient(135deg,#241a33,#17121f);padding:6px}.cover img{width:100%;height:100%;object-fit:contain;object-position:center}.status{position:absolute;bottom:8px;left:8px;background:#111827;color:#fff;font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px}.status.tamat{background:#059669}
+.card-body{padding:11px 12px 13px}.card-body h3{font-size:14px;line-height:1.35;margin:0 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}.author{font-size:12px;color:var(--muted)}.tags{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.tag{font-size:11px;background:#f3e8ff;color:#6d28d9;padding:3px 7px;border-radius:999px}body.dark .tag{background:#3a2a4d;color:#e9d5ff}.meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.chip{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px}.chip.on{background:var(--purple);color:#fff}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.toolbar input,.toolbar select{padding:10px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:16px;margin:16px 0;line-height:1.6}body.dark .warn{background:#3a2a12}.info{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;line-height:1.65}
+/* Ticker info beranda: teks berjalan, berhenti saat hover/fokus */
+.ticker{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:16px 0}
+.ticker-label{flex-shrink:0;display:flex;align-items:center;background:var(--purple);color:#fff;font-weight:900;font-size:12px;letter-spacing:1px;padding:0 14px}
+.ticker-view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}
+.ticker-track{display:inline-flex;white-space:nowrap;animation:ticker-scroll 180s linear infinite;will-change:transform}/* durasi fallback; JS di renderTicker() menimpa dengan durasi terukur (~40 px/detik, min 120 detik) */
+.ticker:hover .ticker-track,.ticker:focus-within .ticker-track{animation-play-state:paused}
+.ticker-group{display:inline-flex;align-items:center}
+.ticker-item{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;font-size:13px;color:var(--text);white-space:nowrap}
+.ticker-item b{color:var(--purple);font-weight:900}
+.ticker-item a{color:var(--purple);font-weight:800}
+.ticker-item a:hover{text-decoration:underline}
+.ticker-sep{color:var(--muted);font-size:13px}
+@keyframes ticker-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.ticker-track{animation:none}}
+@media(max-width:480px){.ticker-label{padding:0 10px;font-size:11px}.ticker-item{font-size:12px;padding:8px 12px}}
+.rank-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.rank-wrap{grid-template-columns:1fr}}.rank-item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer}.rank-item img{width:56px;height:76px;object-fit:cover;border-radius:8px}.rank-num{font-size:28px;font-weight:900;width:36px;text-align:center;color:var(--purple)}
+.form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}.form label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}.form input[type=text],.form input[type=password],.form select,.form textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--text);outline:0}body.dark .form input,body.dark .form textarea,body.dark .form select{background:#2e2142}.form textarea{min-height:120px}.form .big{min-height:280px;font-size:15px;line-height:1.7}
+.steps{display:flex;gap:10px;margin-bottom:16px}.step{flex:1;text-align:center;padding:12px;border-radius:12px;background:#f3e8ff;color:#1e1b2e;font-weight:800}.step.on{background:var(--purple);color:#fff}.cover-preview{width:160px;height:210px;object-fit:cover;border-radius:12px;border:2px dashed #d8b4fe;display:block;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}.modal.open{display:flex}.modal-box{background:var(--card);width:min(680px,100%);max-height:92vh;overflow:auto;border-radius:20px;padding:20px}.modal-box input[type=text],.modal-box input[type=password],.modal-box textarea,.modal-box select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);outline:0}.modal-box label{display:block;font-weight:800;font-size:13px;margin:14px 0 6px}.reader{line-height:1.9;font-size:17px}.reader p{margin:0 0 1em}
+#readerModal{padding:0;background:var(--bg)}
+#readerModal .modal-box{width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border-radius:0;padding:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+#writerModal .modal-box{width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border-radius:0;padding:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+#writerModal .writer-top{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+#writerModal .writer-title{flex:1;min-width:120px}
+#writerModal #chJudul{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 20px;font-size:20px;font-weight:800;background:transparent}
+#writerModal #chIsi{flex:1;border:0;border-radius:0;padding:20px;font-size:17px;line-height:1.9;resize:none;background:transparent;overflow:auto}
+#writerModal .writer-foot{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#fNaskah{min-height:55vh;font-size:16px;line-height:1.8}
+#akunUser{padding:0;overflow:hidden}
+.profile-banner{height:150px;background-color:#221233;background-image:url(/assets/decor/banner-akun-anime.webp);background-size:cover;background-position:center;position:relative}
+.profile-banner-btn{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.45)!important;color:#fff;border-color:transparent}
+.profile-head{padding:0 20px;text-align:center;margin-top:-42px}
+.profile-avatar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;border:4px solid var(--card);position:relative;overflow:hidden}
+#accAvatar{display:flex;width:100%;height:100%;align-items:center;justify-content:center}
+#accAvatar img{width:100%;height:100%;object-fit:cover}
+.avatar-cam{position:absolute;right:0;bottom:0;width:28px;height:28px;border-radius:50%;border:2px solid var(--card);background:var(--purple);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:2}
+.profile-name{margin:10px 0 0;font-size:20px}
+.profile-sub{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.profile-stats{display:flex;gap:10px;justify-content:center;padding:14px 20px 0;flex-wrap:wrap}
+.profile-stats .acc-stat{background:var(--card);border:1px solid var(--line);min-width:84px}
+.profile-bio{padding:12px 20px 0;margin:0;line-height:1.6;font-size:14px;white-space:pre-line;text-align:center}
+.profile-actions{display:flex;gap:10px;justify-content:center;padding:14px 20px 0;flex-wrap:wrap}
+.acc-sec{margin-top:0;padding:18px 20px 0}
+#readerContent{width:100%;flex:1;overflow:auto;padding:0;box-sizing:border-box}
+.reader-col{max-width:720px;margin:0 auto;padding:36px 24px 56px;box-sizing:border-box}
+.reader-col h2{font-size:28px;line-height:1.3;margin:12px 0 8px}
+#readerNav{width:100%;padding:16px 24px 24px;box-sizing:border-box;border-top:1px solid var(--reader-line);background:var(--reader-bg);justify-content:center}
+@media(max-width:720px){.reader-col{padding:28px 20px 48px}.reader-col h2{font-size:24px}#readerNav{padding:14px 20px 20px}}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 18px;border-radius:999px;z-index:200;display:none;font-weight:700}.toast.show{display:block}
+footer{border-top:1px solid var(--line);padding:28px 18px;background:#fff}body.dark footer{background:#17121f}.foot{max-width:1360px;margin:auto;display:grid;grid-template-columns:2fr 1.3fr .8fr 1fr 1.2fr;gap:20px}@media(max-width:720px){.foot{grid-template-columns:1fr}}.hidden{display:none!important}
+.cover-ph{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;font-weight:900}
+.acc-head{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#ec4899,#8b5cf6);border-radius:16px;padding:20px;color:#fff;margin-bottom:6px}.acc-avatar{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;flex-shrink:0}.acc-stats{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.acc-stat{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 14px;text-align:center;min-width:84px}.acc-stat b{display:block;font-size:20px}.acc-stat span{font-size:12px;opacity:.9}.acc-sec{margin-top:22px}.acc-sec-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.acc-sec-head h3{margin:0}.dash-row{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:10px}.dash-row img{width:56px;height:76px;object-fit:cover;border-radius:8px}.dash-info{flex:1;min-width:0}.dash-info b{display:block;font-size:15px}.dash-meta{font-size:12px;color:var(--muted);margin-top:3px}.dash-actions{display:flex;gap:6px;flex-wrap:wrap}.btn-danger{background:#dc2626;color:#fff}.chapter-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}.chapter-row b{font-size:14px}
+.ic{width:1em;height:1em;vertical-align:-.15em;flex:none}
+.spin{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;vertical-align:-.15em;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.upwrap{margin-top:10px}.upwrap.hidden{display:none}.upbar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}.upfill{height:100%;width:0%;background:var(--purple);border-radius:99px;transition:width .15s linear}.upfill.ind{animation:ind 1.2s ease-in-out infinite}
+@keyframes ind{0%{width:12%}50%{width:68%}100%{width:12%}}
+.uptext{font-size:12px;color:var(--muted);margin-top:6px}
+.toast.show{display:flex;align-items:center;gap:8px}.toast .ic{width:18px;height:18px}
+
+/* ===== Perbaikan UX 2026-12-01: reader baru + bug terlihat ===== */
+/* Modal stacking: login harus selalu di atas detail/reader dan bisa diklik */
+#loginModal,#installModal,#unlockModal{z-index:300}
+#detailModal{z-index:110}
+#readerModal{z-index:120}
+#editNovelModal,#chaptersModal,#writerModal,#editProfileModal{z-index:130}
+/* Toast: pindah ke atas (di bawah header) supaya selalu terlihat, tidak tertutup footer */
+.toast{top:76px;bottom:auto;z-index:400;max-width:calc(100vw - 32px);box-shadow:0 12px 32px rgba(0,0,0,.35);text-align:center}
+.topbar .btn{flex-shrink:0}
+.search{flex:1 1 200px;min-width:0}
+.search input{min-width:0}
+.top-sub{max-width:1360px;margin:auto;padding:0 18px 10px;font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:break-word}
+/* Carousel: jangan tampilkan slide statis basi seolah-olah itu konten
+   terbaru — sembunyikan sampai data banner dari API tiba (atau fetch
+   gagal, baru tampilkan fallback statis). Tanpa ini, siapa pun yang
+   membuka beranda dalam 1-5 detik pertama (saat Edge Function masih
+   cold start) melihat slide lama dan mengira perubahan panel tidak
+   berpengaruh ke website. */
+.banner.is-loading .banner-track{visibility:hidden}
+.banner.is-loading .banner-nav{visibility:hidden}
+.banner.is-loading .dots{visibility:hidden}
+.banner.is-loading::before{content:"Memuat banner…";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.75);font-size:15px;z-index:2}
+.slide-actions .btn-ghost{background:rgba(255,255,255,.94);color:#1e1b2e;border-color:transparent}
+.slide-actions .btn-ghost:hover{background:#fff;color:#1e1b2e}
+/* Kartu event */
+.event-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:12px;line-height:1.65}
+.event-card h3{margin:0 0 4px}
+.event-meta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.event-meta span{font-size:12px;font-weight:800;background:#f3e8ff;color:#6d28d9;padding:4px 10px;border-radius:999px}
+body.dark .event-meta span{background:#3a2a4d;color:#e9d5ff}
+/* Skeleton loading */
+.skel{position:relative;overflow:hidden;background:#e9e2f2;border-radius:12px}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:shimmer 1.2s infinite;transform:translateX(-100%)}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.skel-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.skel-cover{aspect-ratio:2/3}
+.skel-line{height:12px;border-radius:99px;margin:10px 12px}
+.load-error{grid-column:1/-1;text-align:center;padding:28px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--card)}
+.load-error p{margin:8px 0 16px}
+/* ===== Reader baru: desktop beda dari HP ===== */
+#readerModal .modal-box{--rf-size:19px;--rf-lh:1.9;--rf-width:780px;--rf-font:Georgia,'Times New Roman',serif;--reader-bg:#ffffff;--reader-text:#1e1b2e;--reader-muted:#6b7280;--reader-line:#e9e2ee;background:var(--reader-bg);color:var(--reader-text)}
+#readerModal.reader-sepia .modal-box{--reader-bg:#f7f0dc;--reader-text:#43341f;--reader-muted:#8a7a5c;--reader-line:#e5d9ba}
+#readerModal.reader-dark .modal-box{--reader-bg:#17121f;--reader-text:#efe9f7;--reader-muted:#b8a8cc;--reader-line:#3a2a4d}
+#readerModal.reader-sans .modal-box{--rf-font:Inter,system-ui,Arial,sans-serif}
+.reader-topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--reader-line);background:var(--reader-bg);flex-wrap:wrap;flex-shrink:0}
+/* Tombol ghost di reader SELALU pakai warna tema reader (bukan tema situs):
+   body.dark .btn-ghost (0,2,1) dulu mengalahkan .reader-topbar .btn-ghost
+   (0,2,0) sehingga di mode malam situs tombol jadi ungu gelap #2e2142
+   dengan teks gelap var(--reader-text) = nyaris tak terbaca. Selektor
+   #readerModal .btn-ghost (1,1,0) menang atas keduanya, dan mencakup
+   topbar + bar bawah + nav bab di dalam konten. */
+#readerModal .btn-ghost{background:transparent;color:var(--reader-text);border-color:var(--reader-line)}
+#readerModal .btn-ghost:disabled{opacity:.45}
+.reader-progress{flex:1;min-width:100px;height:6px;background:var(--reader-line);border-radius:99px;overflow:hidden}
+.reader-progress-fill{height:100%;background:var(--purple);width:0%;transition:width .3s ease}
+.reader-progress-label{font-size:13px;color:var(--reader-muted);white-space:nowrap}
+.reader-settings{display:none;gap:14px 20px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--reader-line);background:var(--reader-bg);align-items:center;flex-shrink:0}
+.reader-settings.open{display:flex}
+.reader-settings .set-group{display:flex;gap:6px;align-items:center}
+.reader-settings .set-label{font-size:12px;font-weight:800;color:var(--reader-muted)}
+.reader-settings button{border:1px solid var(--reader-line);background:var(--reader-bg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px;color:var(--reader-text)}
+.reader-settings button.on{background:var(--purple);color:#fff;border-color:var(--purple)}
+.reader-shell{flex:1;display:flex;min-height:0;overflow:hidden}
+.reader-toc{width:280px;flex-shrink:0;border-right:1px solid var(--reader-line);overflow-y:auto;padding:18px 14px;background:var(--reader-bg)}
+.reader-toc h3{margin:0 0 10px;font-size:14px;color:var(--reader-text)}
+.reader-toc-item{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:10px;font-size:14px;line-height:1.45;color:var(--reader-text);cursor:pointer}
+.reader-toc-item:hover{background:rgba(124,58,237,.08)}
+.reader-toc-item.on{background:#f3e8ff;color:var(--purple);font-weight:800}
+.reader-toc-item .toc-num{color:var(--reader-muted);margin-right:6px;font-size:12px}
+.reader-toc-backdrop{display:none}
+.reader-main{flex:1;min-width:0;overflow-y:auto;background:var(--reader-bg)}
+.reader-main #readerContent{overflow:visible;flex:none}
+.reader-col{max-width:var(--rf-width);margin:0 auto;padding:40px 28px 64px}
+.reader-col h2{font-size:30px;line-height:1.3;margin:12px 0 8px}
+.reader-col .reader-meta{font-size:13px;color:var(--reader-muted);margin:0 0 20px}
+.reader{font-family:var(--rf-font);font-size:var(--rf-size);line-height:var(--rf-lh);color:var(--reader-text)}
+.reader p{margin:0 0 1.15em}
+.reader-chapter-nav{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 26px;flex-wrap:wrap}
+.reader-chapter-nav:last-child{margin:26px 0 0}
+.reader-chapter-nav span{font-size:13px;color:var(--reader-muted)}
+#readerNav{justify-content:center}
+.reader-col .badge{color:#fff}
+@media(min-width:1024px){
+  #readerModal .modal-box{--rf-size:19.5px}
+  #readerModal.toc-collapsed .reader-toc{display:none}
+}
+@media(max-width:1023px){
+  #readerModal .modal-box{--rf-size:17.5px;--rf-lh:1.85}
+  .reader-toc{position:fixed;left:0;top:0;bottom:0;width:min(320px,85vw);z-index:150;transform:translateX(-105%);transition:transform .25s ease;box-shadow:0 0 40px rgba(0,0,0,.3);border-right:0}
+  .reader-toc.open{transform:none}
+  .reader-toc-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:140}
+  .reader-toc-backdrop.show{display:block}
+  .reader-col{padding:28px 20px 48px}
+  .reader-col h2{font-size:25px}
+  #readerNav .btn{flex:1;padding:12px 6px;font-size:13px}
+  .reader-topbar .reader-progress-label{display:none}
+}
+@media(max-width:720px){
+  .topbar{gap:8px;padding:10px 12px}
+  .search{flex-basis:100%;order:6}
+}
+
+/* ===== Indikator loading sampul (2026-12-01): skeleton shimmer di belakang
+   gambar sampai gambar termuat; gagal muat -> placeholder huruf. */
+.cover-wrap{position:relative;display:block}
+.cover-wrap .cover-skel{position:absolute;inset:0}
+.cover-wrap img{position:relative;opacity:0;transition:opacity .35s ease}
+.cover-wrap img.is-loaded{opacity:1}
+.cover .cover-wrap{height:100%}
+.cover-wrap.rank-wrap{display:inline-block;width:56px;height:76px;flex-shrink:0}
+.cover-wrap.detail-wrap{display:inline-block;width:160px;height:210px;flex-shrink:0}
+
+/* ===== Fitur retensi 2026-12-01 ===== */
+.author-link{color:var(--purple);font-weight:700;cursor:pointer}
+.author-link:hover{text-decoration:underline}
+#matureModal{z-index:150}
+.form input[type=datetime-local]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--text);outline:0}
+body.dark .form input[type=datetime-local]{background:#2e2142}
+#notifBtn{position:relative}
+.profile-banner{overflow:hidden}
+
+/* Seksi Royalti & Kontrak Penulis di halaman Akun */
+.roy-h{margin:22px 0 8px;font-size:16px}
+.roy-list{margin:0;padding-left:20px;line-height:1.7}
+.roy-list li{margin-bottom:6px}
+.roy-calc{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:720px){.roy-calc{grid-template-columns:1fr}}
+.roy-calc label{font-size:13px;font-weight:800;display:block}
+.roy-calc input[type=number]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);outline:0;margin-top:6px}
+.roy-result{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:720px){.roy-result{grid-template-columns:1fr}}
+.roy-result>div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.roy-result span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.roy-result b{font-size:18px;color:var(--purple)}
+.roy-prog-row{margin-bottom:14px}
+.roy-prog-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}
+.rprog{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.rprog-fill{height:100%;background:var(--purple);border-radius:99px;transition:width .3s ease}
+
+/* Badge status kontrak penulis */
+.contract-badge{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:#f3e8ff;color:#6d28d9}
+.contract-badge.approved{background:#dcfce7;color:#15803d}
+.contract-badge.pending{background:#fef3c7;color:#b45309}
+.contract-badge.rejected{background:#fee2e2;color:#b91c1c}
+.contract-badge.eligible{background:#dbeafe;color:#1d4ed8}
+.contract-badge.free,.contract-badge.words,.contract-badge.checking{background:#f3f4f6;color:#4b5563}
+body.dark .contract-badge.free,body.dark .contract-badge.words,body.dark .contract-badge.checking{background:#3a2a4d;color:#b8a8cc}
+
+/* ===== Dashboard Akun ala Fizzo (2026-12-01): hub navigasi ===== */
+.acc-menu{padding:6px 20px 0}
+.menu-group{margin-top:18px}
+.menu-group h4{margin:0 0 8px;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.menu-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:8px;font-size:15px}
+.menu-row:hover{border-color:var(--purple)}
+.menu-ic{font-size:20px;width:28px;text-align:center;flex-shrink:0}
+.menu-tx{flex:1;min-width:0}
+.menu-tx b{display:block;font-size:15px}
+.menu-tx i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+.menu-badge{background:#f3e8ff;color:#6d28d9;font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;flex-shrink:0}
+body.dark .menu-badge{background:#3a2a4d;color:#e9d5ff}
+.menu-chev{font-size:20px;color:var(--muted);flex-shrink:0}
+.menu-danger .menu-tx b{color:#dc2626}
+
+/* ===== Koin Saya ===== */
+.coin-balance{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;border-radius:18px;padding:22px;text-align:center;margin:16px 0}
+.wallet-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+@media(max-width:720px){.wallet-grid{grid-template-columns:1fr}}
+.wallet-grid .coin-balance,.wallet-grid .diamond-balance{margin:0}
+.diamond-balance{background:linear-gradient(135deg,#06b6d4,#3b82f6);color:#fff;border-radius:18px;padding:22px;text-align:center}
+.diamond-balance span{display:block;font-size:13px;opacity:.9}
+.diamond-balance b{display:block;font-size:42px;line-height:1.2}
+.coin-balance span{display:block;font-size:13px;opacity:.9}
+.coin-balance b{display:block;font-size:42px;line-height:1.2}
+.topup-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+@media(max-width:720px){.topup-grid{grid-template-columns:repeat(2,1fr)}}
+.topup-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+.topup-card b{font-size:18px}
+.topup-card span{font-size:14px;color:var(--muted)}
+.topup-best{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+.ledger-row{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+
+/* ===== Misi Harian ===== */
+.checkin-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0}
+@media(max-width:720px){.checkin-strip{grid-template-columns:repeat(4,1fr)}}
+.checkin-day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:12px}
+.checkin-day span{display:block;color:var(--muted);margin-bottom:4px}
+.checkin-day b{display:block;font-size:14px}
+.checkin-day i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:4px}
+.checkin-day.done{background:#dcfce7;border-color:#86efac}
+.checkin-day.done b{color:#15803d}
+.checkin-day.today{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+.checkin-day.today i{color:var(--purple);font-weight:800}
+body.dark .checkin-day.done{background:#14532d;border-color:#22c55e}
+.mission-row{display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.mission-info{flex:1;min-width:0}
+.mission-info b{font-size:15px}
+
+/* ===== Undang Teman ===== */
+.ref-code{font-size:28px;font-weight:900;letter-spacing:2px;text-align:center;background:var(--bg);border:1px dashed var(--purple);border-radius:12px;padding:14px;margin-top:6px;word-break:break-all}
+.ref-url{font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
+
+/* ===== Chat Global (v=20261201p) ===== */
+.chat-list{flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.chat-msg{border-bottom:1px solid var(--line);padding-bottom:5px}
+.chat-msg:last-child{border-bottom:none;padding-bottom:0}
+.chat-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;line-height:1.4}
+.chat-time{font-size:11px;color:var(--muted);margin-left:auto}
+.chat-body{font-size:13.5px;line-height:1.45;margin-top:1px;word-break:break-word;white-space:pre-wrap}
+.chat-actions{display:flex;gap:8px;margin-top:2px}
+.chat-act{background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;padding:0}
+.chat-act:hover{color:var(--purple)}
+.chat-act-danger:hover{color:#dc2626}
+.chat-badge-admin{background:#fee2e2;color:#b91c1c}
+.chat-badge-author{background:#ede9fe;color:#6d28d9}
+body.dark .chat-badge-admin{background:#450a0a;color:#fca5a5}
+body.dark .chat-badge-author{background:#3a2a4d;color:#e9d5ff}
+.chat-badge-penulis-nara{background:linear-gradient(135deg,#fef3c7,#fde68a);color:#92400e;border:1px solid #f59e0b}
+.chat-badge-adminkw{background:#fce7f3;color:#be185d;border:1px dashed #f472b6}
+.chat-badge-penulis-lepas{background:#ede9fe;color:#6d28d9}
+.chat-badge-reader{background:#f1f5f9;color:#475569}
+body.dark .chat-badge-penulis-nara{background:#451a03;color:#fcd34d;border-color:#b45309}
+body.dark .chat-badge-adminkw{background:#500724;color:#f9a8d4;border-color:#be185d}
+body.dark .chat-badge-penulis-lepas{background:#3a2a4d;color:#e9d5ff}
+body.dark .chat-badge-reader{background:#2a2438;color:#b8a8cc}
+.profile-status{display:inline-block;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;vertical-align:1px}
+.profile-status-nara{box-shadow:inset 0 0 0 1px rgba(146,64,14,.5)}
+.chat-composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--card)}
+.chat-composer input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);outline:0}
+.chat-empty{text-align:center;color:var(--muted);padding:24px 12px}
+.chat-empty b{display:block;color:var(--text);margin-bottom:4px}
+#page-chat{max-width:780px;margin:0 auto}
+.chat-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-head-row h2{margin:0;font-size:20px}
+.chat-rules{font-size:13px;color:var(--muted);margin:8px 0 10px}
+.chat-rules summary{cursor:pointer;font-weight:700;color:var(--text)}
+.chat-rules p{margin:6px 0 0;line-height:1.6}
+.chat-layout{display:flex;flex-direction:column;height:calc(100dvh - 280px);min-height:340px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+#chatGuest{border:none;border-top:1px solid var(--line);border-radius:0;margin:0;padding:12px 14px}
+#chatGuest p{margin:6px 0 10px}
+body.chat-open .ticker{display:none}
+body.chat-open .top-sub{display:none}/* baris info penerbit disembunyikan saat chat: ruang untuk pesan */
+@media(min-width:721px){.chat-layout{min-height:480px}}
+
+/* Bingkai avatar VIP v2 (aset di Supabase Storage, bukan SVG/CSS).
+   Ukuran/posisi .avatar-frame di-set inline per level oleh JS
+   (vipFrameGeom di app.js) — JANGAN pakai satu inset/ukuran untuk semua.
+   JANGAN pasang overflow:hidden di .avatar-frame-wrap — mahkota, sayap,
+   dan liontin frame memang menjorok keluar avatar (sampai 58px ke atas
+   dan 48px ke bawah pada avatar 84px); yang diberi ruang adalah teks di
+   sekitarnya, bukan frame yang dipotong.
+   Perbaikan v2-fix2 (2026-12-01): (1) cincin putih = border 4px
+   var(--card) .profile-avatar, dihapus khusus avatar berbingkai;
+   (2) ornamen bawah menimpa nama/label — nama + label diberi jarak. */
+.avatar-frame-wrap{position:relative;display:inline-flex;flex-shrink:0}
+.avatar-frame{position:absolute;pointer-events:none;object-fit:contain;z-index:3}
+/* Avatar berbingkai: hapus border putih .profile-avatar (4px; 3px di
+   pemilih). Border itu tampil sebagai cincin putih di antara gradien
+   (jari-jari 38px) dan cincin emas (42px) karena lubang frame
+   dikalibrasi ke tepi LUAR avatar. Tanpa border, gradien/foto mengisi
+   penuh lingkaran sampai tepat di bawah tepi dalam cincin. Tanpa frame,
+   border tetap ada seperti semula. */
+.avatar-frame-wrap:has(> .avatar-frame) .profile-avatar{border-width:0}
+/* Nama di bawah avatar berbingkai (halaman Akun + halaman penulis):
+   ornamen bawah frame menjorok 22-48px (maks. VIP7) di bawah avatar —
+   nama lama (margin-top 10px) tertutup liontin. Hanya saat berbingkai,
+   nama digeser ke 54px; tanpa frame jarak tetap 10px. */
+.profile-head:has(.avatar-frame-wrap > .avatar-frame) .profile-name{margin-top:54px}
+.vip-frame-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
+@media(max-width:720px){.vip-frame-grid{grid-template-columns:repeat(3,1fr)}}
+.vip-frame-opt{border:2px solid var(--line);border-radius:14px;padding:48px 4px 8px;background:var(--card);cursor:pointer;text-align:center;font-size:12px;font-weight:800;color:var(--text)}
+.vip-frame-opt.on{border-color:var(--purple);box-shadow:0 0 0 3px #ede9fe}
+.vip-frame-opt .avatar-frame-wrap{width:64px;height:64px}
+.vip-frame-opt .profile-avatar{width:64px;height:64px;font-size:26px;border-width:3px}
+.vip-frame-opt .vip-frame-label{display:block;margin-top:6px;position:relative;z-index:4}
+/* Kartu pemilih: mahkota/sayap menjorok sampai 44px (maks. VIP10) ke
+   ATAS avatar 64px — padding-top 48px menampungnya di dalam kartu
+   supaya tidak menimpa deskripsi di atas grid / label baris atas.
+   Label "VIP n": ornamen bawah menjorok sampai 37px (maks. VIP7) ke
+   bawah avatar — label kartu berbingkai digeser ke 40px supaya selalu
+   di bawah ornamen; kartu "Tanpa border" tetap rapat (6px). */
+.vip-frame-opt:has(.avatar-frame) .vip-frame-label{margin-top:40px}
+
+/* ===== Novel premium (v=20261201w) ===== */
+.premium-badge{background:#fef3c7!important;color:#92400e!important;border:1px solid #f59e0b}
+/* ===== Lencana VIP mewah (sesuai level, bukan label warna biasa) =====
+   Tingkatan: 1-3 perunggu, 4-6 perak, 7-9 emas, 10 emas kerajaan +
+   kilau bergerak. Dipakai di halaman Akun, halaman penulis, dan
+   header picker bingkai — lewat vipBadgeHTML(level) di app.js. */
+.vip-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 11px 3px 8px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.5px;line-height:1.5;vertical-align:middle;border:1px solid;position:relative;overflow:hidden;white-space:nowrap}
+.vip-badge svg{width:13px;height:13px;flex-shrink:0}
+.vip-bronze{background:linear-gradient(135deg,#f6c89a,#c47f42 55%,#9a6428);color:#2e1c05;border-color:#8a5a24;box-shadow:0 1px 4px rgba(138,90,36,.45)}
+.vip-silver{background:linear-gradient(135deg,#ffffff,#c9ced6 55%,#93a0a8);color:#1f2937;border-color:#8b939b;box-shadow:0 1px 4px rgba(120,130,140,.45)}
+.vip-gold{background:linear-gradient(135deg,#fff3b0,#f5c542 45%,#c9930a);color:#3a2703;border-color:#a67c00;box-shadow:0 1px 6px rgba(201,147,10,.55)}
+.vip-royal{background:linear-gradient(135deg,#fff8c4,#ffd94d 30%,#e6a817 55%,#fff0a0 80%,#c9930a);color:#3a2703;border-color:#8a6d00;box-shadow:0 0 10px rgba(230,168,23,.65),0 1px 4px rgba(138,109,0,.5)}
+.vip-royal::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:vipShine 2.8s ease-in-out infinite}
+@keyframes vipShine{0%{left:-60%}55%{left:130%}100%{left:130%}}
+/* ===== Kilau cahaya pada bingkai avatar (bertingkat per VIP) =====
+   VIP 1-3 polos; 4-6 glow lembut; 7-9 glow + kilau lambat;
+   10 glow kuat + kilau terang cepat. Kilau = sapuan cahaya yang
+   bergerak (transform, bukan left) di atas bingkai; elemen
+   .frame-shine dipasang oleh applyAvatarFrame() / renderAuthorPage()
+   / picker bingkai. Jadi VIP 10 jelas beda dari VIP 1. */
+.frame-shine{position:absolute;inset:-4%;border-radius:50%;overflow:hidden;pointer-events:none;z-index:4}
+.frame-shine::after{content:"";position:absolute;top:-25%;bottom:-25%;width:34%;left:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.9),transparent);transform:translateX(-160%) skewX(-20deg)}
+.frame-shine-slow::after{animation:frameShine 4s linear infinite}
+.frame-shine-fast::after{animation:frameShine 2.4s linear infinite}
+@keyframes frameShine{0%{transform:translateX(-160%) skewX(-20deg)}100%{transform:translateX(560%) skewX(-20deg)}}
+.avatar-frame-wrap.frame-glow .avatar-frame{filter:drop-shadow(0 0 5px rgba(255,210,80,.75))}
+.avatar-frame-wrap.frame-glow-strong .avatar-frame{filter:drop-shadow(0 0 9px rgba(255,210,80,.95)) drop-shadow(0 0 18px rgba(255,180,0,.5))}
+.lock-screen{text-align:center;padding:20px 8px}
+.lock-screen .lock-ic{width:64px;height:64px;margin:0 auto 8px;color:var(--purple)}
+.lock-screen .lock-ic svg{width:64px;height:64px}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px}
+.price-grid label{font-size:13px}
+.price-grid input{margin-top:4px}
+
+/* ===== Slot iklan AdSense (hanya tampil kalau Publisher ID terisi) ===== */
+.ad-slot{margin:18px auto;max-width:780px;grid-column:1/-1}
+.ad-slot .ad-label{display:block;font-size:11px;color:var(--muted);text-align:center;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+
+.page-head-banner{width:100%;height:200px;object-fit:cover;border-radius:22px;display:block;margin:14px 0 4px}
+
+/* ===== Sampul nama (diberikan admin dari CMS / otomatis dari VIP-status) =====
+   Gambarnya sendiri yang jadi bentuk: tanpa border-radius supaya gelombang
+   sampul tidak terpotong; teks di atasnya diberi bayangan supaya terbaca. */
+.name-cover{display:inline-flex;align-items:center;justify-content:center;min-width:min(380px,94vw);min-height:120px;padding:28px clamp(40px,9vw,84px);box-sizing:border-box;text-align:center;font-size:clamp(24px,4.5vw,34px);line-height:1.15;background-size:100% 100%;background-repeat:no-repeat;background-position:center;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.7);filter:drop-shadow(0 0 16px rgba(0,0,0,.3))}
+.name-cover-gold{color:#78350f;text-shadow:0 1px 2px rgba(255,255,255,.7)}
+.name-cover-darktext{color:#0c4a6e;text-shadow:0 1px 2px rgba(255,255,255,.7)}
